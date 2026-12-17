@@ -3,63 +3,109 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
     <title>Qovert — מדיניות פרטיות / Privacy Policy</title>
     <style>
       :root { color-scheme: dark; }
-      body { margin: 0; font-family: Rubik, Arial, sans-serif; background: #07111a; color: #f4f7fb; line-height: 1.6; }
+      body { margin: 0; font-family: Rubik, Arial, sans-serif; background: #07111a; color: #f4f7fb; line-height: 1.65; }
       main { max-width: 760px; margin: 0 auto; padding: 32px 20px 64px; }
-      h1, h2 { color: #f0c36a; }
+      h1, h2 { color: #f0c36a; line-height: 1.3; }
       a { color: #f0c36a; }
       section + section { margin-top: 28px; }
-      .en { direction: ltr; text-align: left; margin-top: 48px; padding-top: 24px; border-top: 1px solid rgba(240, 195, 106, 0.35); }
+      .meta { color: #c5d0dc; }
+      .en { direction: ltr; text-align: left; margin-top: 56px; padding-top: 28px; border-top: 1px solid rgba(240, 195, 106, 0.35); }
     </style>
   </head>
   <body>
     <main>
       <h1>Qovert — מדיניות פרטיות</h1>
-      <p>עודכן: 17 בדצמבר 2026. זה המסמך של Qovert גרסה 1.0. Qovert הוא משחק מסיבות חינמי: כל טלפון מחזיק משימה סודית, והמשחק מוצג עם פרסומות של Google.</p>
+      <p class="meta">עודכן: 17.12.2026 (17 בדצמבר 2026). מסמך זה חל על Qovert גרסה 1.0.1.</p>
+
       <section>
-        <h2>אין חשבון ואין אימייל</h2>
-        <p>גרסה 1.0 לא מבקשת הרשמה, לא יוצרת חשבון, ולא אוספת כתובת אימייל. אין רכישות בתוך האפליקציה בגרסה הזו.</p>
+        <h2>מי אחראי על המידע</h2>
+        <p>בעלת השליטה במאגר היא חן פרוכטר (Chen Fruchter), מפתחת עצמאית הפועלת מישראל. לפניות בנושא פרטיות: <a href="mailto:chenfru@gmail.com">chenfru@gmail.com</a>.</p>
       </section>
+
       <section>
-        <h2>משחק חי</h2>
-        <p>כשפותחים חדר חי, האפליקציה מתחברת ל־Supabase עם סשן אנונימי. השרת שומר קוד חדר, שם תצוגה שהקלדתם, שפה, רמת חריפות, טקסט קונספט, משימות שחולקו, סטטוס משימה, ניחושים, הצבעות וניקוד. המזהה הוא מזהה אנונימי של הסשן, לא שם של חשבון.</p>
-        <p>במצב דמו לא מקוון המשחק נשאר על המכשיר. שפה והיסטוריית משימות נשמרות מקומית ולא נשלחות לשרת.</p>
+        <h2>למי המשחק מיועד</h2>
+        <p>Qovert מיועד לבני 13 ומעלה. איננו אוספים ביודעין מידע אישי מילדים מתחת לגיל 13, וגם לא מקטינים מתחת לגיל ההסכמה הדיגיטלית ב־EEA או בבריטניה בלי הרשאת הורה. אם אתם הורים וסבורים שילד מסר מידע, כתבו ל־<a href="mailto:chenfru@gmail.com">chenfru@gmail.com</a> ונמחק אותו.</p>
       </section>
+
       <section>
-        <h2>פרסומות</h2>
-        <p>Google AdMob מציג שלושה סוגי מודעות: באנר בזמן משימה פעילה, מודעת ביניים לפני מסך הסיכום, ומודעת תגמול שמאפשרת לדלג על המתנה של 15 דקות. גוגל עשויה לאסוף מזהה פרסום ונתוני שימוש לפי <a href="https://policies.google.com/privacy">מדיניות הפרטיות של Google</a>.</p>
+        <h2>איזה מידע נאסף</h2>
+        <p><strong>חדרים חיים.</strong> כשמשחקים בחדר חי, נשמרים קוד החדר, שם תצוגה שבחרתם (עד 24 תווים; אין חובה להשתמש בשם האמיתי), אייקון, שפה, רמת חריפות, טקסט הקונספט, המשימות שחולקו והסטטוס שלהן, ניחושים, הצבעות, ניקוד, דילוגים וחותמות זמן של הפעילות. המידע הזה גלוי לשחקנים שנמצאים באותו חדר.</p>
+        <p><strong>מזהה סשן אנונימי.</strong> Supabase יוצר מזהה אקראי, בלי שם ובלי כתובת אימייל, כדי לזהות את הטלפון בתוך החדר. כתובת ה־IP של המכשיר מתקבלת כחלק מהחיבור.</p>
+        <p><strong>מיקרופון.</strong> Qovert אינה מבקשת גישה למיקרופון ואינה מקליטה קול.</p>
+        <p><strong>מצלמה.</strong> המצלמה משמשת אך ורק לסריקת קוד QR של חדר כדי להצטרף למשחק, וההרשאה מתבקשת רק כשמפעילים את הסורק. העיבוד נעשה בזמן אמת על המכשיר בלבד: לא נשמרים ולא נשלחים תצלומים או וידאו לשרתים שלנו או לצד שלישי. מתן הרשאת המצלמה הוא רשות לפי סעיף 11 לחוק הגנת הפרטיות, ואפשר לבטל אותה בכל עת בהגדרות המכשיר. בלי ההרשאה אפשר עדיין להצטרף לכל חדר על ידי הקלדת קוד החדר.</p>
+        <p><strong>על המכשיר.</strong> שפה והסכמה לתנאים נשמרות על המכשיר בלבד ואינן נשלחות לשרת.</p>
+        <p><strong>פרסומות.</strong> Google AdMob מציג באנר, מודעת ביניים ומודעת תגמול. Google עשויה לאסוף מזהה פרסום, כתובת IP, נתוני שימוש ונתוני אבחון כדי להציג ולמדוד מודעות, למנוע הונאה, ובהסכמה גם להתאים מודעות אישית. ב־EEA, בבריטניה ובשווייץ מוצג חלון הסכמה, ובאפליקציה יש „הגדרות פרטיות” לעדכון הבחירה. בהגדרות Android אפשר לאפס או למחוק את מזהה הפרסום (AAID). מדיניות Google: <a href="https://policies.google.com/privacy">https://policies.google.com/privacy</a>. אתרים שותפים: <a href="https://policies.google.com/technologies/partner-sites">https://policies.google.com/technologies/partner-sites</a>.</p>
       </section>
+
       <section>
-        <h2>הקלטת קול של ילדים</h2>
-        <p>במצב ילדים אפשר לתפוס מישהו בהקלטה קולית קצרה, בלי להקליד. ההקלטה נשמרת רק למשחק הפעיל, נמחקת אוטומטית תוך 24 שעות יחד עם החדר, ולא משמשת לשום דבר אחר.</p>
+        <h2>אין חובה למסור מידע</h2>
+        <p>לפי סעיף 11 לחוק הגנת הפרטיות, התשמ״א־1981, אין חובה חוקית למסור את המידע. שם תצוגה נדרש כדי להיכנס לחדר. אפשר להישאר במסך הבית בלי למסור שם. אפשר לסרב לפרסום מותאם אישית ולשחק עם מודעות שאינן מותאמות. הרשאת מצלמה היא רשות, ואפשר להצטרף בהקלדת קוד גם בלי לאשר אותה.</p>
       </section>
+
       <section>
-        <h2>שיתוף</h2>
-        <p>הנתונים משמשים להרצת החדר, לחישוב הניקוד ולהצגת הפרסומות. הם לא נמכרים. ספקי התשתית הם Supabase (מסד נתונים והתחברות אנונימית) ו־Google AdMob.</p>
+        <h2>עם מי משתפים</h2>
+        <p>המידע אינו נמכר. מעבדים: Supabase Inc. (פרנקפורט, גרמניה, האיחוד האירופי) ו־Google (AdMob). מידע יימסר לרשות אם הדין מחייב זאת.</p>
       </section>
+
       <section>
-        <h2>יצירת קשר</h2>
-        <p>שאלות על הפרטיות: <a href="mailto:chenfru@gmail.com">chenfru@gmail.com</a></p>
+        <h2>כמה זמן המידע נשמר</h2>
+        <p>חדר וכל נתוני החדר — שחקנים, משימות, ניחושים והצבעות — נמחקים אוטומטית בתוך 25 שעות מהפעילות האחרונה בחדר. מזהי סשן אנונימיים נמחקים אחרי 30 ימי אי־פעילות. Google שומרת מידע לפי המדיניות שלה.</p>
       </section>
+
+      <section>
+        <h2>אבטחה</h2>
+        <p>המידע מוצפן במעבר באמצעות HTTPS. נתוני החדר חשופים רק לשחקנים שנמצאים באותו חדר.</p>
+      </section>
+
+      <section>
+        <h2>הזכויות שלכם</h2>
+        <p>לפי חוק הגנת הפרטיות, התשמ״א־1981, אפשר לבקש עיון, תיקון ומחיקה. ב־EEA ובבריטניה חלות גם זכויות ה־GDPR. הבסיסים המשפטיים: ביצוע השירות עבור נתוני המשחק, הסכמה עבור פרסום מותאם אישית, ואינטרס לגיטימי לאבטחה ולמניעת הונאה. אפשר לבקש הגבלה, להתנגד, לבקש ניידות, ולהגיש תלונה לרשות הפיקוח. כתבו ל־<a href="mailto:chenfru@gmail.com">chenfru@gmail.com</a>. נשיב בתוך 30 יום. בבקשה ציינו קוד חדר ושם תצוגה.</p>
+      </section>
+
+      <section>
+        <h2>שינויים</h2>
+        <p>אם המדיניות תשתנה, התאריך בראש העמוד יתעדכן והנוסח החדש יפורסם באפליקציה ובאתר. המשך שימוש אחרי העדכון הוא הסכמה לנוסח המעודכן, בלי לגרוע מזכויות שלא ניתן לוותר עליהן.</p>
+      </section>
+
       <section class="en" lang="en">
         <h1>Qovert — Privacy Policy</h1>
-        <p>Updated 17 December 2026. This is the policy for Qovert version 1.0. Qovert is a free party game: each phone holds a secret mission, and the game is supported by Google ads.</p>
-        <h2>No account and no email</h2>
-        <p>Version 1.0 does not ask you to register, does not create an account, and does not collect an email address. This version has no in-app purchases.</p>
-        <h2>Live play</h2>
-        <p>A live room connects to Supabase with an anonymous session. The server stores the room code, the display name you typed, language, spice level, concept text, dealt missions, mission status, guesses, votes, and scores. The identifier is an anonymous session id, not an account name.</p>
-        <p>Offline demo play stays on the device. Language and mission history are stored locally and are not sent to the server.</p>
-        <h2>Advertising</h2>
-        <p>Google AdMob shows three placements: a banner during an active mission, an interstitial before the summary, and a rewarded ad that skips the 15-minute wait. Google may collect an advertising identifier and usage data under the <a href="https://policies.google.com/privacy">Google Privacy Policy</a>.</p>
-        <h2>Kid voice recordings</h2>
-        <p>In Kids Mode a child can catch someone with a short voice recording, without typing. The recording is stored only for the active game, is deleted automatically within 24 hours along with the room, and is not used for anything else.</p>
-        <h2>Sharing</h2>
-        <p>Data is used to run the room, score the game, and show ads. It is not sold. The processors are Supabase (database and anonymous sign-in) and Google AdMob.</p>
-        <h2>Contact</h2>
-        <p>Privacy questions: <a href="mailto:chenfru@gmail.com">chenfru@gmail.com</a></p>
+        <p class="meta">Updated December 17, 2026 (17.12.2026). This policy covers Qovert version 1.0.1.</p>
+
+        <h2>Who is responsible</h2>
+        <p>The controller is Chen Fruchter (חן פרוכטר), an independent developer in Israel. Privacy contact: <a href="mailto:chenfru@gmail.com">chenfru@gmail.com</a>.</p>
+
+        <h2>Who the game is for</h2>
+        <p>Qovert is for people aged 13 and over. We do not knowingly collect personal information from children under 13, or from anyone under the digital age of consent in the EEA or the UK without parental authorisation. A parent who believes a child has provided information can email <a href="mailto:chenfru@gmail.com">chenfru@gmail.com</a> and we will delete it.</p>
+
+        <h2>What is collected</h2>
+        <p><strong>Live rooms.</strong> A live room stores the room code, the display name you chose (up to 24 characters; a real name is not required), avatar icon, language, spice level, concept text, dealt missions and their status, guesses, votes, scores, skips, and activity timestamps. That information is visible to the players in the room.</p>
+        <p><strong>Anonymous session ID.</strong> Supabase creates a random identifier, with no name and no email, so the phone can be recognised in a room. The device IP address is received as part of the connection.</p>
+        <p><strong>Microphone.</strong> Qovert does not record audio.</p>
+        <p><strong>Camera.</strong> The camera’s only purpose is scanning a room QR code to join a game, and permission is requested only when you open the scanner. Processing is real-time and stays on your device: no photos or video are captured, stored, or sent to our servers or any third party. Granting camera permission is optional under section 11 of the Israeli Protection of Privacy Law and can be revoked anytime in the device settings. Without it, you can still join any room by entering the room code manually.</p>
+        <p><strong>On the device.</strong> Language and acceptance of the terms stay on the device and are not sent to a server.</p>
+        <p><strong>Ads.</strong> Google AdMob shows a banner, an interstitial, and a rewarded ad. Google may collect an advertising ID, IP address, and usage and diagnostic data to serve and measure ads, prevent fraud, and, with consent, personalise ads. Players in the EEA, the UK, and Switzerland see a consent dialog, and the app includes Privacy settings so the choice can be changed. Android settings can reset or delete the advertising ID (AAID). Google’s policy: <a href="https://policies.google.com/privacy">https://policies.google.com/privacy</a>. Partner sites: <a href="https://policies.google.com/technologies/partner-sites">https://policies.google.com/technologies/partner-sites</a>.</p>
+
+        <h2>You do not have to provide data</h2>
+        <p>Under section 11 of the Israeli Protection of Privacy Law, there is no legal obligation to provide this data. A display name is required to enter a room. You can stay on the home screen without providing one. You may refuse personalised ads and play with non-personalised ads. Camera permission is optional, and a room can still be joined by typing its code.</p>
+
+        <h2>Who we share it with</h2>
+        <p>We do not sell data. Processors: Supabase Inc. (Frankfurt, Germany, EU) and Google (AdMob). We disclose information when the law requires it.</p>
+
+        <h2>How long it is kept</h2>
+        <p>A room and all of its data — players, missions, guesses, and votes — are deleted automatically within 25 hours after the last activity in that room. Anonymous session IDs are deleted after 30 days of inactivity. Google retains data under its own policies.</p>
+
+        <h2>Security</h2>
+        <p>Data is encrypted in transit with HTTPS. Room data is limited to the players in that room.</p>
+
+        <h2>Your rights</h2>
+        <p>Under the Israeli Protection of Privacy Law 5741-1981 you can ask for access, correction, and deletion. EEA and UK GDPR rights also apply. Legal bases: performance of the service for game data, consent for personalised ads, and legitimate interests for security and fraud prevention. You may ask for restriction, object, request portability, and complain to a supervisory authority. Email <a href="mailto:chenfru@gmail.com">chenfru@gmail.com</a>. We reply within 30 days. Include the room code and display name.</p>
+
+        <h2>Changes</h2>
+        <p>If this policy changes, the date at the top will change and the new text will be published in the app and on the site. Continuing to use Qovert after an update means you accept the updated policy, without limiting rights that cannot be waived.</p>
       </section>
     </main>
   </body>
