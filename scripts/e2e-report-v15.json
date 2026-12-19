@@ -1,0 +1,166 @@
+{
+  "timestamp": "2026-12-19T20:23:42.449Z",
+  "results": {
+    "1_standard_duo_20_actions": {
+      "pass": true,
+      "ms": 13594,
+      "detail": {
+        "actions": 20,
+        "uniqueMissions": 20,
+        "scores": [
+          [
+            "duo-std-P2",
+            14,
+            3
+          ],
+          [
+            "duo-std-Host",
+            13,
+            3
+          ]
+        ]
+      }
+    },
+    "2_concept_duo_20_actions": {
+      "pass": true,
+      "ms": 9898,
+      "detail": {
+        "actions": 20
+      }
+    },
+    "3_standard_group_20_actions": {
+      "pass": true,
+      "ms": 8860,
+      "detail": {
+        "actions": 20,
+        "podiumMatch": true
+      }
+    },
+    "4_concept_group_20_actions": {
+      "pass": true,
+      "ms": 7352,
+      "detail": {
+        "actions": 20
+      }
+    },
+    "5_6_accusations_and_skip_isolation": {
+      "pass": true,
+      "ms": 2716,
+      "detail": {
+        "p0": -3,
+        "p1": 1
+      }
+    },
+    "7_concurrent_and_idempotency": {
+      "pass": true,
+      "ms": 2130,
+      "detail": {
+        "idempotentScore": 1,
+        "parallelOk": true
+      }
+    },
+    "8_reconnect_and_realtime_broadcast": {
+      "pass": true,
+      "ms": 1173,
+      "detail": {
+        "broadcastMs": 19
+      }
+    },
+    "load_2_players": {
+      "pass": true,
+      "ms": 1502,
+      "detail": {
+        "players": 2,
+        "parallelWaveMs": 130,
+        "allAssignedNext": true
+      }
+    },
+    "load_3_players": {
+      "pass": true,
+      "ms": 1982,
+      "detail": {
+        "players": 3,
+        "parallelWaveMs": 402,
+        "allAssignedNext": true
+      }
+    },
+    "load_5_players": {
+      "pass": true,
+      "ms": 2454,
+      "detail": {
+        "players": 5,
+        "parallelWaveMs": 403,
+        "allAssignedNext": true
+      }
+    },
+    "load_10_players": {
+      "pass": true,
+      "ms": 3490,
+      "detail": {
+        "players": 10,
+        "parallelWaveMs": 428,
+        "allAssignedNext": true
+      }
+    },
+    "load_20_players": {
+      "pass": true,
+      "ms": 6264,
+      "detail": {
+        "players": 20,
+        "parallelWaveMs": 482,
+        "allAssignedNext": true
+      }
+    }
+  },
+  "metrics": {
+    "joinRoom": {
+      "count": 57,
+      "avg": 143,
+      "p95": 394,
+      "max": 426
+    },
+    "firstMission": {
+      "count": 12,
+      "avg": 368,
+      "p95": 804,
+      "max": 804
+    },
+    "completeMission": {
+      "count": 27,
+      "avg": 237,
+      "p95": 415,
+      "max": 438
+    },
+    "nextMission": {
+      "count": 14,
+      "avg": 304,
+      "p95": 438,
+      "max": 438
+    },
+    "skipReplacement": {
+      "count": 13,
+      "avg": 244,
+      "p95": 407,
+      "max": 407
+    },
+    "notificationBroadcast": {
+      "count": 1,
+      "avg": 19,
+      "p95": 19,
+      "max": 19
+    },
+    "scoreSync": {
+      "count": 20,
+      "avg": 303,
+      "p95": 438,
+      "max": 438
+    },
+    "podiumLoad": {
+      "count": 6,
+      "avg": 323,
+      "p95": 456,
+      "max": 456
+    }
+  },
+  "allPassed": true
+}
