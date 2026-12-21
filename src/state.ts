@@ -955,7 +955,7 @@ export function reducer(state: State, action: Action): State {
         if (phase === 'voting') screen = 'vote';
         else if (phase === 'podium' || action.status === 'finished') screen = 'podium';
         else if ((phase === 'summary' || action.status === 'summary') && (screen === 'game' || screen === 'lobby')) {
-          screen = roomAdFree ? 'summary' : 'interstitial';
+          screen = 'summary';
         } else if (action.status === 'playing' && screen === 'lobby') screen = 'game';
       }
       if (action.status === 'finished' && screen !== 'home' && screen !== 'left') screen = 'podium';
@@ -1173,12 +1173,11 @@ export function reducer(state: State, action: Action): State {
       }
       if (state.confirm === 'close') {
         const flushed = stepSims(state.records, state.queues, state.plans, Number.POSITIVE_INFINITY, action.now);
-        const skipAd = state.playMode === 'online' ? state.roomAdFree : state.tier !== 'free';
         return {
           ...state,
           confirm: null,
           alerts: [],
-          screen: skipAd ? 'summary' : 'interstitial',
+          screen: 'summary',
           records: flushed.records,
           queues: {},
           plans: [],
