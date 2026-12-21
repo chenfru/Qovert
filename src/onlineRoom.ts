@@ -458,9 +458,14 @@ export function useOnlineRoom(state: State, dispatch: (action: Action) => void) 
         return;
       }
       pulling = true;
-      void pull(scope)
+      let pullTimer = 0;
+      const pullTimeout = new Promise<never>((_resolve, reject) => {
+        pullTimer = window.setTimeout(() => reject(new Error('pull-timeout')), 10_000);
+      });
+      void Promise.race([pull(scope), pullTimeout])
         .catch(onPullError)
         .finally(() => {
+          window.clearTimeout(pullTimer);
           pulling = false;
           if (!stop && pendingPull) {
             const next = pendingPull;
@@ -487,9 +492,10 @@ export function useOnlineRoom(state: State, dispatch: (action: Action) => void) 
       triggerPull('play');
     }, LOBBY_POLL_MS);
     const gameSyncTimer = window.setInterval(() => {
-      if (screenRef.current !== 'game') return;
+      const sc = screenRef.current;
+      if (sc !== 'game' && sc !== 'vote') return;
       if (typeof document !== 'undefined' && document.visibilityState !== 'visible') return;
-      triggerPull('play');
+      triggerPull(sc === 'vote' ? 'room' : 'play');
     }, GAME_SYNC_POLL_MS);
     let queued: PullScope | null = null;
     let debounce = 0;
