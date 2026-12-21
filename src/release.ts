@@ -1,5 +1,5 @@
-export const APP_VERSION = '1.0.18';
-export const APP_BUILD = 20;
+export const APP_VERSION = '1.0.19';
+export const APP_BUILD = 21;
 
 /** v1.0 is free with ads. Paid plans stay in the code until Play Billing ships. */
 export function paidPlansEnabled(flag: string | undefined = import.meta.env.VITE_ENABLE_PAID_PLANS): boolean {

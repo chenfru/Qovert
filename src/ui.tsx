@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type MouseEvent } from 'react';
 import { createPortal } from 'react-dom';
 import QRCode from 'qrcode';
-import { adService, isNativeApp, openPrivacyOptions, showBanner, warmAds } from './admob';
+import { adService, hasAdSupport, isNativeApp, openPrivacyOptions, showBanner, warmAds } from './admob';
 import { announceMission, prepareMissionAlerts, watchAlertTitle } from './alerts';
 import { storedRoomId } from './presence';
 import { QrScanner } from './scanner';
@@ -117,12 +117,13 @@ export function Screens(props: ViewProps) {
     else setPendingPlay(() => run);
   }
   const dialog = state.confirm ? confirmCopy(t, state.confirm) : null;
+  const [rewardOpen, setRewardOpen] = useState(false);
   const adTier = state.playMode === 'online' ? (state.roomAdFree ? 'vip' : 'free') : state.tier;
   const bannerWanted = showBanner({
     screen: state.screen,
-    alertOpen: state.alerts.length > 0,
+    alertOpen: false,
     guessOpen,
-    rewardOpen: false,
+    rewardOpen,
     tier: adTier,
     roomAdFree: state.roomAdFree,
   });
@@ -131,6 +132,7 @@ export function Screens(props: ViewProps) {
   const buzzed = useRef(new Set<string>());
   const seededRoom = useRef<string | null>(null);
   const native = isNativeApp();
+  const adsSupported = hasAdSupport();
 
   useEffect(() => {
     if (state.alerts.length === 0) setGuessOpen(false);
@@ -174,27 +176,32 @@ export function Screens(props: ViewProps) {
   useEffect(() => watchAlertTitle(), []);
 
   useEffect(() => {
-    if (!bannerWanted || !native) {
+    if (!bannerWanted || !adsSupported) {
       void adService.hideBanner();
       return;
     }
     void adService.showBanner();
-  }, [bannerWanted, native]);
+  }, [bannerWanted, adsSupported]);
+
+  // Preload podium interstitial ahead of time in both couple and group modes.
+  useEffect(() => {
+    if (!adsSupported || adTier !== 'free' || state.roomAdFree) return;
+    if (state.screen !== 'game' && state.screen !== 'summary' && state.screen !== 'vote') return;
+    void adService.preloadInterstitial();
+  }, [adsSupported, adTier, state.roomAdFree, state.screen]);
+
+  // Local-only, non-blocking, strictly one-shot per-room interstitial on podium transition (identical in couple & group).
+  useEffect(() => {
+    if (state.screen !== 'podium') return;
+    if (!adsSupported || adTier !== 'free' || state.roomAdFree) return;
+    const roomKey = state.liveRoomId || state.roomCode || `local-${state.gameMode}`;
+    void adService.showPodiumInterstitial(roomKey);
+  }, [state.screen, adsSupported, adTier, state.roomAdFree, state.liveRoomId, state.roomCode, state.gameMode]);
 
   useEffect(() => {
     if (state.screen !== 'interstitial') return;
-    if (!native) {
-      dispatch({ type: 'dismiss-interstitial' });
-      return;
-    }
-    let live = true;
-    void adService.showInterstitial().then((result) => {
-      if (live && result !== 'preview') dispatch({ type: 'dismiss-interstitial' });
-    });
-    return () => {
-      live = false;
-    };
-  }, [state.screen, dispatch, native]);
+    dispatch({ type: 'dismiss-interstitial' });
+  }, [state.screen, dispatch]);
 
   function finishGuide(hideNextTime: boolean) {
     setIntroDismissed(hideNextTime);
@@ -262,6 +269,7 @@ export function Screens(props: ViewProps) {
             dispatch={dispatch}
             onComplete={props.onComplete}
             onAccuse={() => setAccuseOpen(true)}
+            onRewardOpenChange={setRewardOpen}
           />
         )}
         {state.screen === 'left' && <Left t={t} dispatch={dispatch} />}
@@ -954,6 +962,7 @@ function Game({
   dispatch,
   onComplete,
   onAccuse: _onAccuse,
+  onRewardOpenChange,
 }: {
   t: Copy;
   state: State;
@@ -961,7 +970,10 @@ function Game({
   dispatch: (action: Action) => void;
   onComplete: () => void;
   onAccuse: () => void;
+  onRewardOpenChange: (open: boolean) => void;
 }) {
+  const [rewardBusy, setRewardBusy] = useState(false);
+  const adTier = state.playMode === 'online' ? (state.roomAdFree ? 'vip' : 'free') : state.tier;
   const yours = state.records.filter((record) => record.playerId === 'you');
   const active = yours.find((record) => record.status === 'active');
   const shown = active;
@@ -1075,16 +1087,27 @@ function Game({
         >
           <span data-testid="skip-label">{skipLocked ? `${t.skipMission} (${formatClock(skipWait)})` : t.skipMission}</span>
         </button>
-        {skipLocked && isNativeApp() && (
+        {skipLocked && hasAdSupport() && adTier === 'free' && !state.roomAdFree && (
           <button
             type="button"
             className="btn btn-secondary"
             data-testid="skip-ad"
-            disabled={busy}
+            disabled={busy || rewardBusy}
             onClick={() => {
-              void adService.showRewarded().then((result) => {
-                if (result === 'rewarded') dispatch({ type: 'reward-skip', completed: true, now: Date.now() });
-              });
+              if (rewardBusy) return;
+              setRewardBusy(true);
+              onRewardOpenChange(true);
+              void adService
+                .showRewarded()
+                .then((result) => {
+                  if (result === 'rewarded') {
+                    dispatch({ type: 'reward-skip', completed: true, now: Date.now() });
+                  }
+                })
+                .finally(() => {
+                  setRewardBusy(false);
+                  onRewardOpenChange(false);
+                });
             }}
           >
             {t.watchAdSkip}
