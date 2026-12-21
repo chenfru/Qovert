@@ -145,14 +145,15 @@ describe('v19 QA fixes (1.0.17 / build 19)', () => {
     expect(items).toHaveLength(3);
     expect(items[afterJudge.voteIndex]?.id).toBe('33333333-3333-4333-8333-333333333333');
 
+    // v22 (1.0.20): once marked "עלו עליו", approve/reject ballots MUST be blocked!
     const afterVote = reducer(afterJudge, { type: 'choose', choice: 'approve' });
-    expect(afterVote.votePush).toEqual({ kind: 'ballot', index: 2, choice: 'approved' });
-    expect(afterVote.ballots.some((b) => b.voterId === 'you' && b.itemIndex === 2 && b.choice === 'approved')).toBe(true);
+    expect(afterVote.votePush).toBeNull();
+    expect(afterVote.ballots.some((b) => b.voterId === 'you' && b.itemIndex === 2)).toBe(false);
 
-    const approvedRecords = afterVote.records.map((r) =>
-      r.id === '33333333-3333-4333-8333-333333333333' ? { ...r, voteResult: 'approved' as const } : r,
+    const caughtRecords = afterVote.records.map((r) =>
+      r.id === '33333333-3333-4333-8333-333333333333' ? { ...r, voteResult: 'caught' as const } : r,
     );
-    const board = standings(afterVote.players, approvedRecords, afterVote.guesses);
+    const board = standings(afterVote.players, caughtRecords, afterVote.guesses);
     const byId = new Map(board.map((s) => [s.playerId, s.score]));
     expect(byId.get('you')).toBe(2);
     expect(byId.get('p2')).toBe(0);

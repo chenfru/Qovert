@@ -1411,19 +1411,33 @@ function Vote({ t, state, dispatch }: { t: Copy; state: State; dispatch: (action
       )}
       {liveVote && (
         <div className="stack" data-testid="live-vote">
-          <p className="caption" data-testid="vote-waiting">{youOwnClaim ? t.impossibleWaiting : t.voteWaiting}</p>
+          <p className="caption" data-testid="vote-waiting">{caught ? t.statusCaught : youOwnClaim ? t.impossibleWaiting : t.voteWaiting}</p>
           {!youOwnClaim && (
           <div className="pair">
-            <button type="button" className="btn btn-mint" data-testid="approve-btn" disabled={Boolean(mine)} onClick={() => dispatch({ type: 'choose', choice: 'approve' })}>
+            <button
+              type="button"
+              className="btn btn-mint"
+              data-testid="approve-btn"
+              data-caught-blocked={caught ? 'true' : undefined}
+              disabled={Boolean(mine) || caught}
+              onClick={() => dispatch({ type: 'choose', choice: 'approve' })}
+            >
               {approveLabel}
             </button>
-            <button type="button" className="btn btn-reject" data-testid="reject-btn" disabled={Boolean(mine)} onClick={() => dispatch({ type: 'choose', choice: 'reject' })}>
+            <button
+              type="button"
+              className="btn btn-reject"
+              data-testid="reject-btn"
+              data-caught-blocked={caught ? 'true' : undefined}
+              disabled={Boolean(mine) || caught}
+              onClick={() => dispatch({ type: 'choose', choice: 'reject' })}
+            >
               {rejectLabel}
             </button>
           </div>
           )}
           {state.role === 'host' && (
-            <button type="button" className="btn btn-primary" data-testid="vote-next" disabled={!allVoted} onClick={() => dispatch({ type: 'next-vote' })}>
+            <button type="button" className="btn btn-primary" data-testid="vote-next" disabled={!allVoted && !caught} onClick={() => dispatch({ type: 'next-vote' })}>
               {last ? t.seePodium : t.voteAdvance}
             </button>
           )}

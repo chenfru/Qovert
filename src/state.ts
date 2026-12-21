@@ -100,6 +100,8 @@ export interface State {
   dealPulse: number;
   /** Players whose completion was already broadcast, so a later poll does not stack a second popup. */
   announcedPlayers: string[];
+  /** Mission IDs whose completion alert was already shown, preventing duplicate popups/vibrations. */
+  announcedMissionIds: string[];
   lastCompletedSeq: number;
   depart: boolean;
   pendingMissionAction: PendingMissionAction | null;
@@ -260,6 +262,7 @@ export function createState(lang: Lang, room?: string | null): State {
     syncNonce: 0,
     dealPulse: 0,
     announcedPlayers: [],
+    announcedMissionIds: [],
     lastCompletedSeq: 0,
     depart: false,
     pendingMissionAction: null,
@@ -917,6 +920,14 @@ export function reducer(state: State, action: Action): State {
         .filter((record) => record.playerId !== 'you' && record.status === 'completed' && !priorCompleted.has(record.id))
         .map((record) => ({ source: 'remote' as const, missionId: record.id }));
       let alerts = remoteCompletionAlerts(state.players, players, false, state.screen, state.alerts);
+      const announcedSet = new Set(state.announcedMissionIds);
+      const nextAnnouncedMissionIds = [...state.announcedMissionIds];
+      const noteAnnounced = (id: string) => {
+        if (!announcedSet.has(id)) {
+          announcedSet.add(id);
+          nextAnnouncedMissionIds.push(id);
+        }
+      };
       const incomingSeq = action.lastCompletedSeq ?? state.lastCompletedSeq;
       const nextCompletedSeq = Math.max(state.lastCompletedSeq, incomingSeq);
       if (
@@ -928,15 +939,19 @@ export function reducer(state: State, action: Action): State {
       ) {
         const kept = new Set(state.alerts.map((alert) => alert.missionId));
         alerts = alerts.filter((alert) => kept.has(alert.missionId) || !alert.missionId.startsWith(`done-${action.lastCompletedBy}-`));
-        if (!alerts.some((item) => item.missionId === action.lastCompletedMissionId)) {
+        if (!announcedSet.has(action.lastCompletedMissionId) && !alerts.some((item) => item.missionId === action.lastCompletedMissionId)) {
           alerts = [...alerts, { source: 'remote' as const, missionId: action.lastCompletedMissionId }];
         }
+        noteAnnounced(action.lastCompletedMissionId);
       }
       if (freshCompletions.length && state.screen === 'game') {
         const kept = new Set(state.alerts.map((alert) => alert.missionId));
         alerts = alerts.filter((alert) => kept.has(alert.missionId) || !alert.missionId.startsWith('done-'));
         for (const alert of freshCompletions) {
-          if (!alerts.some((item) => item.missionId === alert.missionId)) alerts.push(alert);
+          if (!announcedSet.has(alert.missionId) && !alerts.some((item) => item.missionId === alert.missionId)) {
+            alerts.push(alert);
+          }
+          noteAnnounced(alert.missionId);
         }
       }
       if (state.announcedPlayers.length) {
@@ -1005,6 +1020,7 @@ export function reducer(state: State, action: Action): State {
         liveLost: null,
         livePublished: action.status === 'playing' ? true : state.livePublished,
         lastCompletedSeq: nextCompletedSeq,
+        announcedMissionIds: nextAnnouncedMissionIds,
         pool: screen === 'game'
           ? playingPool(state, action.players.length ? players : state.players, action.gameMode ?? state.gameMode)
           : state.pool,
@@ -1032,12 +1048,13 @@ export function reducer(state: State, action: Action): State {
       const announcedPlayers = action.playerId && !state.announcedPlayers.includes(action.playerId)
         ? [...state.announcedPlayers, action.playerId]
         : state.announcedPlayers;
-      if (state.alerts.some((alert) => alert.missionId === action.missionId)) {
+      if (state.announcedMissionIds.includes(action.missionId) || state.alerts.some((alert) => alert.missionId === action.missionId)) {
         return announcedPlayers === state.announcedPlayers ? state : { ...state, announcedPlayers };
       }
       return {
         ...state,
         announcedPlayers,
+        announcedMissionIds: [...state.announcedMissionIds, action.missionId],
         alerts: [...state.alerts, { source: 'remote', missionId: action.missionId }],
       };
     }
@@ -1205,7 +1222,8 @@ export function reducer(state: State, action: Action): State {
         const you = state.players.find((player) => player.isYou);
         if (!you) return state;
         const current = votingItems(state.records)[state.voteIndex];
-        if (current?.status === 'impossible' && current.playerId === you.id) return state;
+        if (!current || isCaught(current, state.guesses)) return state;
+        if (current.status === 'impossible' && current.playerId === you.id) return state;
         const choice: 'approved' | 'rejected' = action.choice === 'approve' ? 'approved' : 'rejected';
         const ballots = [
           ...state.ballots.filter((ballot) => !(ballot.voterId === you.id && ballot.itemIndex === state.voteIndex)),
@@ -1227,7 +1245,7 @@ export function reducer(state: State, action: Action): State {
         const voters = current?.status === 'impossible'
           ? seatedIds(state.players).filter((id) => id !== current.playerId)
           : seatedIds(state.players);
-        const ready = current?.status === 'impossible' && voters.length === 0
+        const ready = (current && isCaught(current, state.guesses)) || (current?.status === 'impossible' && voters.length === 0)
           ? true
           : everyoneVoted(voters, state.ballots, state.voteIndex);
         if (!ready) return state;

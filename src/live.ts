@@ -762,6 +762,22 @@ export async function updateVoteStatus(client: LiveDb, id: string, status: VoteR
   if (result.error) throw new Error(result.error.message);
 }
 
+export async function judgeGroupGuess(
+  client: LiveDb,
+  voteId: string,
+  caught: boolean,
+): Promise<'ok' | 'missing'> {
+  const result = await client.rpc('judge_group_guess', {
+    p_vote_id: voteId,
+    p_caught: caught,
+  });
+  if (result.error) {
+    if (rpcMissing(result.error)) return 'missing';
+    throw new Error(result.error.message);
+  }
+  return 'ok';
+}
+
 export function subscribeRoom(
   client: LiveDb,
   roomId: string,

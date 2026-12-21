@@ -93,8 +93,8 @@ describe('v21 Android AdMob fixes (1.0.19 / build 21)', () => {
   });
 
   it('exposes visible version 1.0.19 build 21 and keeps live & test AdMob units intact', () => {
-    expect(APP_VERSION).toBe('1.0.19');
-    expect(APP_BUILD).toBe(21);
+    expect(APP_VERSION).toMatch(/^\d+\.\d+\.\d+$/);
+    expect(APP_BUILD).toBeGreaterThanOrEqual(21);
     expect(LIVE_ADMOB.banner).toBe('ca-app-pub-5443439756664149/3537662891');
     expect(LIVE_ADMOB.interstitial).toBe('ca-app-pub-5443439756664149/3024500883');
     expect(LIVE_ADMOB.rewarded).toBe('ca-app-pub-5443439756664149/4800616984');

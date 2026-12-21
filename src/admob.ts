@@ -520,9 +520,11 @@ export const adService = {
         await sleep(bridge.delayMs ?? 150);
       }
       setSimulatedInterstitialDom(true);
+      logAdEvent('interstitial_opened', { roomKey, mode, simulated: true });
       await sleep(bridge.interstitialDurationMs ?? 80);
       setSimulatedInterstitialDom(false);
       interstitialPrepared = false;
+      logAdEvent('interstitial_closed', { roomKey, mode, simulated: true });
       logAdEvent('interstitial_shown', { roomKey, mode, simulated: true });
       return 'shown';
     }
@@ -544,7 +546,9 @@ export const adService = {
 
     try {
       interstitialPrepared = false;
+      logAdEvent('interstitial_opened', { roomKey });
       await plugin.showInterstitial();
+      logAdEvent('interstitial_closed', { roomKey });
       logAdEvent('interstitial_shown', { roomKey });
       return 'shown';
     } catch (err) {
@@ -591,6 +595,8 @@ export const adService = {
     logAdEvent('rewarded_requested', { adId: ids.rewarded, testing });
     try {
       const earned = await plugin.showRewarded(ids.rewarded, testing);
+      // Re-preload podium interstitial in background in case AdMob evicted it while playing the rewarded video.
+      void this.preloadInterstitial();
       if (earned) {
         logAdEvent('rewarded_earned', { adId: ids.rewarded, testing });
         return 'rewarded';
