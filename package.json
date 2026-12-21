@@ -1,19 +1,41 @@
 {
   "name": "qovert",
   "private": true,
-  "version": "1.0.12",
+  "version": "1.0.18",
   "type": "module",
   "scripts": {
-    "dev": "vite --config vite.config.ts",
-    "build": "tsc --noEmit && vite build --config vite.config.ts",
-    "typecheck": "tsc --noEmit",
+    "dev": "vite --host 0.0.0.0 --port 5173",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview --host 0.0.0.0 --port 4173",
     "test": "vitest run",
-    "test:watch": "vitest"
+    "android:sync": "npm run build && npx cap sync android",
+    "android:apk": "npm run android:sync && cd android && ./gradlew assembleDebug",
+    "android:aab": "npm run android:sync && cd android && ./gradlew bundleRelease"
+  },
+  "dependencies": {
+    "@capacitor-community/admob": "8.5.1",
+    "@capacitor/android": "8.7.1",
+    "@capacitor/app": "^8.0.0",
+    "@capacitor/cli": "8.7.1",
+    "@capacitor/core": "8.7.1",
+    "@capacitor/haptics": "^8.0.0",
+    "@capacitor/local-notifications": "^8.0.0",
+    "@fontsource/outfit": "^5.2.5",
+    "@fontsource/rubik": "^5.2.6",
+    "@supabase/supabase-js": "2.120.1",
+    "jsqr": "^1.4.0",
+    "qrcode": "^1.5.4",
+    "react": "^19.1.0",
+    "react-dom": "^19.1.0"
   },
   "devDependencies": {
-    "@types/node": "^22.19.1",
-    "typescript": "5.9.3",
-    "vite": "7.3.1",
-    "vitest": "3.2.4"
+    "@types/qrcode": "^1.5.5",
+    "@types/react": "^19.1.0",
+    "@types/react-dom": "^19.1.0",
+    "@vitejs/plugin-react": "^4.5.2",
+    "happy-dom": "^21.0.4",
+    "typescript": "^5.8.3",
+    "vite": "^6.3.5",
+    "vitest": "^3.2.4"
   }
 }
