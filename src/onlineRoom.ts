@@ -38,6 +38,7 @@ import {
   updateMissionStatus,
   updateRoomMode,
   updateSelf,
+  judgeGroupGuess,
   updateVoteStatus,
   type LiveDb,
   type MissionGaps,
@@ -45,7 +46,7 @@ import {
 } from './live';
 import { buildMatch, dealEndless, namesMatch } from './logic';
 import { playerHistoryKey, readMissionHistory, readPlayerHistory } from './safe';
-import { HEARTBEAT_MS, leaveRoom, leaveRoomKeepalive, LOBBY_POLL_MS, markAwayKeepalive, refreshLiveToken, rememberLiveSession, ROOM_POLL_MS, shouldLeaveOnPageHide, storedRoomId, sweepRoom, touchPresence, TRACK_MIN_MS } from './presence';
+import { GAME_SYNC_POLL_MS, HEARTBEAT_MS, leaveRoom, leaveRoomKeepalive, LOBBY_POLL_MS, markAwayKeepalive, refreshLiveToken, rememberLiveSession, ROOM_POLL_MS, shouldLeaveOnPageHide, storedRoomId, sweepRoom, touchPresence, TRACK_MIN_MS } from './presence';
 import { getSupabase } from './supabase';
 import type { Action, State } from './state';
 
@@ -413,6 +414,9 @@ export function useOnlineRoom(state: State, dispatch: (action: Action) => void) 
         }
       }
       const wantPodium = roomCache.voting_phase === 'podium' || roomCache.status === 'finished';
+      if (wantPodium && primed && screenRef.current !== 'podium') {
+        dispatchSnapshot(roomCache, true);
+      }
       const [nextPlayers, nextMissions, nextVotes, nextBallots, nextPodium] = await Promise.all([
         wantPlayers ? listPlayers(db, roomId) : Promise.resolve(null),
         wantMissions ? listMissions(db, roomId) : Promise.resolve(null),
@@ -482,6 +486,11 @@ export function useOnlineRoom(state: State, dispatch: (action: Action) => void) 
       if (typeof document !== 'undefined' && document.visibilityState !== 'visible') return;
       triggerPull('play');
     }, LOBBY_POLL_MS);
+    const gameSyncTimer = window.setInterval(() => {
+      if (screenRef.current !== 'game') return;
+      if (typeof document !== 'undefined' && document.visibilityState !== 'visible') return;
+      triggerPull('play');
+    }, GAME_SYNC_POLL_MS);
     let queued: PullScope | null = null;
     let debounce = 0;
     const unsubscribe = subscribeRoom(
@@ -528,6 +537,7 @@ export function useOnlineRoom(state: State, dispatch: (action: Action) => void) 
       if (pullNowRef.current === triggerPull) pullNowRef.current = null;
       window.clearInterval(timer);
       window.clearInterval(lobbyTimer);
+      window.clearInterval(gameSyncTimer);
       window.clearTimeout(debounce);
       document.removeEventListener('visibilitychange', onVisibility);
       window.removeEventListener('focus', onForeground);
@@ -568,6 +578,7 @@ export function useOnlineRoom(state: State, dispatch: (action: Action) => void) 
           return record ? [record] : [];
         });
         dispatch({ type: 'live-records', records: records.length ? records : state.records, published: true });
+        void presenceChannelRef.current?.send({ type: 'broadcast', event: 'room-phase', payload: { phase: 'playing' } });
         pullNowRef.current?.('all');
       } catch {
         if (!cancel) dispatch({ type: 'live-start-rejected' });
@@ -589,9 +600,13 @@ export function useOnlineRoom(state: State, dispatch: (action: Action) => void) 
     const db = client();
     if (!db) return;
     syncedReadyFor.current = key;
-    void updateSelf(db, state.liveSelfId, { ready: true }).catch(() => {
-      syncedReadyFor.current = null;
-    });
+    void updateSelf(db, state.liveSelfId, { ready: true })
+      .then(() => {
+        void presenceChannelRef.current?.send({ type: 'broadcast', event: 'lobby-sync', payload: { playerId: state.liveSelfId } });
+      })
+      .catch(() => {
+        syncedReadyFor.current = null;
+      });
   }, [state.playMode, state.screen, state.liveRoomId, state.liveSelfId, youReady]);
 
   const lastRetryAsk = useRef(0);
@@ -789,7 +804,22 @@ export function useOnlineRoom(state: State, dispatch: (action: Action) => void) 
       if (isUuid(guess.id)) {
         if (sentVotes.current.get(guess.id) === mark) continue;
         sentVotes.current.set(guess.id, mark);
-        if (mark !== 'voting') void updateVoteStatus(db, guess.id, mark).catch(() => undefined);
+        if (mark !== 'voting') {
+          const isCaughtMark = mark === 'confirmed';
+          void judgeGroupGuess(db, guess.id, isCaughtMark)
+            .then(async (res) => {
+              if (res === 'missing') await updateVoteStatus(db, guess.id, mark);
+              void presenceChannelRef.current?.send({
+                type: 'broadcast',
+                event: 'room-phase',
+                payload: { phase: isCaughtMark ? 'vote-caught' : 'vote-clear' },
+              });
+              pullNowRef.current?.('all');
+            })
+            .catch(() => {
+              sentVotes.current.delete(guess.id);
+            });
+        }
         continue;
       }
       if (sentVotes.current.has(guess.id)) continue;
@@ -907,10 +937,13 @@ export function useOnlineRoom(state: State, dispatch: (action: Action) => void) 
               await callRoom(db, 'cast_ballot', { p_room_id: roomId, p_index: push.index, p_choice: push.choice });
               break;
             } catch (err) {
+              const msg = err instanceof Error ? err.message : String(err);
+              if (msg.includes('mission_caught')) break;
               if (attempt === 2) throw err;
               await new Promise((r) => window.setTimeout(r, 200 * (attempt + 1)));
             }
           }
+          void presenceChannelRef.current?.send({ type: 'broadcast', event: 'room-phase', payload: { phase: 'vote' } });
           pullNowRef.current?.('all');
         } else if (push.kind === 'approve-all') {
           await callRoom(db, 'approve_all_to_podium', { p_room_id: roomId });
@@ -967,6 +1000,9 @@ export function useOnlineRoom(state: State, dispatch: (action: Action) => void) 
     channel.on('broadcast', { event: 'room-phase' }, () => {
       pullNowRef.current?.('all');
     });
+    channel.on('broadcast', { event: 'lobby-sync' }, () => {
+      pullNowRef.current?.('players');
+    });
     let trackedAway: boolean | null = null;
     let trackedAt = 0;
     const track = (next: boolean, force = false) => {
@@ -999,7 +1035,12 @@ export function useOnlineRoom(state: State, dispatch: (action: Action) => void) 
       }
     });
     void channel.subscribe(async (status) => {
-      if (status === 'SUBSCRIBED' && !stopped) track(away(), true);
+      if (status === 'SUBSCRIBED' && !stopped) {
+        track(away(), true);
+        if (screenRef.current === 'lobby') {
+          void channel.send({ type: 'broadcast', event: 'lobby-sync', payload: { playerId: selfId } });
+        }
+      }
     });
     const beat = window.setInterval(() => {
       void refreshLiveToken(roomId).catch(() => undefined);

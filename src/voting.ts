@@ -17,7 +17,7 @@ export interface Ballot {
 /** Completed and impossible missions, in the same order every phone and the database use. */
 export function votingItems(records: MissionRecord[]): MissionRecord[] {
   return records
-    .filter((record) => (record.status === 'completed' || record.status === 'impossible') && record.voteResult !== 'caught')
+    .filter((record) => record.status === 'completed' || record.status === 'impossible')
     .slice()
     .sort(
       (a, b) =>
