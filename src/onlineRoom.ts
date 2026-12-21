@@ -943,7 +943,6 @@ export function useOnlineRoom(state: State, dispatch: (action: Action) => void) 
               await new Promise((r) => window.setTimeout(r, 200 * (attempt + 1)));
             }
           }
-          void presenceChannelRef.current?.send({ type: 'broadcast', event: 'room-phase', payload: { phase: 'vote' } });
           pullNowRef.current?.('all');
         } else if (push.kind === 'approve-all') {
           await callRoom(db, 'approve_all_to_podium', { p_room_id: roomId });
@@ -1198,26 +1197,3 @@ export function useOnlineRoom(state: State, dispatch: (action: Action) => void) 
           roomId: room.id,
           selfId: mine.id,
           userId,
-          players: playersFromRows(playerRows, mine.id),
-          records,
-          guesses: guessesFromVotes(voteRows, mine.id),
-          gameMode: gameModeFromRoom(room.game_mode),
-          spice: spiceFromRoom(room.spice_level),
-          concept: room.concept_text ?? '',
-          challenge: couple.pending,
-          votingIndex: room.voting_index ?? 0,
-          votingPhase: room.voting_phase ?? 'idle',
-          ballots: ballotsFromRows(ballotRows, mine.id),
-          adFree: Boolean(room.vip_ad_free),
-          lastCompletedSeq: room.last_completed_seq ?? 0,
-          revealedSynced: isRoomRevealed(room),
-        });
-      } catch {
-        resumeStarted.current = false;
-      }
-    })();
-    return () => {
-      cancel = true;
-    };
-  }, [state.playMode, state.liveRoomId, state.screen, state.resumeAsk, dispatch]);
-}
