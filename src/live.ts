@@ -325,7 +325,7 @@ export function coupleFromVotes(votes: VoteRow[], selfId: string): { pending: Co
 }
 
 export function guessesFromVotes(votes: VoteRow[], selfId: string): Guess[] {
-  return votes.flatMap((vote) => {
+  return votes.flatMap<Guess>((vote) => {
     if (isCoupleCatch(vote.guess_text)) {
       if (vote.status !== 'confirmed' && vote.status !== 'rejected') return [];
       return [{
@@ -340,6 +340,14 @@ export function guessesFromVotes(votes: VoteRow[], selfId: string): Guess[] {
     }
     const text = decodeGuess(vote.guess_text ?? '');
     if (!text.who && !text.what) return [];
+    const votes: Record<string, 'caught' | 'clear'> = {};
+    if (vote.votes && typeof vote.votes === 'object') {
+      for (const [voterId, choice] of Object.entries(vote.votes)) {
+        if (choice === 'caught' || choice === 'clear') {
+          votes[localPlayerId(voterId, selfId)] = choice;
+        }
+      }
+    }
     return [{
       id: vote.id,
       missionId: vote.target_mission_id ?? '',
@@ -347,6 +355,7 @@ export function guessesFromVotes(votes: VoteRow[], selfId: string): Guess[] {
       who: text.who,
       what: text.what,
       caught: vote.status === 'confirmed' ? true : vote.status === 'rejected' ? false : null,
+      votes,
     }];
   });
 }
@@ -657,7 +666,8 @@ export async function readRoom(client: LiveDb, roomId: string): Promise<RoomRow 
     .from('rooms')
     .select('id, code, status, concept_text, spice_level, language, vip_ad_free, game_mode, voting_index, voting_phase, last_completed_mission_id, last_completed_by, last_completed_seq')
     .eq('id', roomId);
-  if (result.error || !result.data?.length) return null;
+  if (result.error) throw new Error(result.error.message);
+  if (!result.data?.length) return null;
   return result.data[0] as RoomRow;
 }
 
@@ -762,11 +772,19 @@ export async function updateVoteStatus(client: LiveDb, id: string, status: VoteR
   if (result.error) throw new Error(result.error.message);
 }
 
+export interface GroupGuessVoteResult {
+  resolved: boolean;
+  status: 'voting' | 'confirmed' | 'rejected';
+  caught: boolean | null;
+  castCount: number;
+  eligibleCount: number;
+}
+
 export async function judgeGroupGuess(
   client: LiveDb,
   voteId: string,
   caught: boolean,
-): Promise<'ok' | 'missing'> {
+): Promise<GroupGuessVoteResult | 'missing'> {
   const result = await client.rpc('judge_group_guess', {
     p_vote_id: voteId,
     p_caught: caught,
@@ -775,7 +793,15 @@ export async function judgeGroupGuess(
     if (rpcMissing(result.error)) return 'missing';
     throw new Error(result.error.message);
   }
-  return 'ok';
+  const body = (result.data ?? {}) as Record<string, unknown>;
+  const status = body.status === 'confirmed' || body.status === 'rejected' ? body.status : 'voting';
+  return {
+    resolved: Boolean(body.resolved),
+    status,
+    caught: typeof body.caught === 'boolean' ? body.caught : null,
+    castCount: typeof body.cast_count === 'number' ? body.cast_count : 0,
+    eligibleCount: typeof body.eligible_count === 'number' ? body.eligible_count : 0,
+  };
 }
 
 export function subscribeRoom(

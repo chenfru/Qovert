@@ -22,7 +22,8 @@ import type { PlayMode } from './runtime';
 import { clearOffer, readPlan, writePlan } from './plan';
 import { playerHistoryKey, readMissionHistory, readPlayerHistory, readStorage, rememberMissions } from './safe';
 import { coupleComplete, coupleFinish, coupleTick, coupleUnfinish, isCoupleFinishLocked, openCatch, resolveCouple } from './couples';
-import { applySettledVotes, everyoneVoted, remoteCompletionAlerts, seatedIds, votePhaseFrom, votingItems, type Ballot, type VotePhase } from './voting';
+import { readAlertLedger, rememberAlertHandled } from './alerts';
+import { applySettledVotes, everyoneVoted, remoteCompletionAlerts, votePhaseFrom, votersForItem, votingItems, type Ballot, type VotePhase } from './voting';
 
 export type VotePush =
   | { kind: 'phase'; phase: 'summary' | 'voting' | 'podium' }
@@ -67,6 +68,7 @@ export interface State {
   ballots: Ballot[];
   votePhase: VotePhase;
   votePush: VotePush | null;
+  catchVotePush: { voteId: string; caught: boolean } | null;
   revealedSynced: boolean;
   skipBypass: boolean;
   /** The active mission an earned rewarded ad unlocked, so Skip can be pressed now. */
@@ -165,6 +167,7 @@ export type Action =
   | { type: 'couple-recover'; now: number }
   | { type: 'score-synced' }
   | { type: 'vote-pushed' }
+  | { type: 'catch-vote-pushed' }
   | { type: 'play-mode'; mode: PlayMode }
   | { type: 'live-error'; message: 'offline' | 'missing' | 'failed' | null }
   | { type: 'live-start-rejected' }
@@ -174,7 +177,7 @@ export type Action =
   | { type: 'remote-done'; missionId: string; playerId: string }
   | { type: 'mission-synced' }
   | { type: 'live-bound'; roomId: string; selfId: string; userId: string; spice?: SpiceLevel; concept?: string; gameMode?: GameMode }
-  | { type: 'live-resume'; status: RoomStatus; code: string; roomId: string; selfId: string; userId: string; players: Player[]; records: MissionRecord[]; guesses: Guess[]; gameMode: GameMode; spice: SpiceLevel; concept: string; challenge?: CoupleChallenge | null; votingIndex: number; votingPhase: string | null; ballots: Ballot[]; adFree: boolean; lastCompletedSeq?: number | null; revealedSynced?: boolean }
+  | { type: 'live-resume'; status: RoomStatus; code: string; roomId: string; selfId: string; userId: string; players: Player[]; records: MissionRecord[]; guesses: Guess[]; gameMode: GameMode; spice: SpiceLevel; concept: string; challenge?: CoupleChallenge | null; votingIndex: number; votingPhase: string | null; ballots: Ballot[]; adFree: boolean; lastCompletedMissionId?: string | null; lastCompletedBy?: string | null; lastCompletedSeq?: number | null; revealedSynced?: boolean }
   | { type: 'live-pull'; status: RoomStatus; players: Player[]; records: MissionRecord[]; guesses: Guess[]; host: boolean; gameMode?: GameMode; challenge?: CoupleChallenge | null; verdict?: CoupleChallenge | null; votingIndex?: number; votingPhase?: string | null; ballots?: Ballot[]; adFree?: boolean; lastCompletedMissionId?: string | null; lastCompletedBy?: string | null; lastCompletedSeq?: number | null; revealedSynced?: boolean }
   | { type: 'live-records'; records: MissionRecord[]; published?: boolean }
   | { type: 'live-append'; record: MissionRecord }
@@ -273,6 +276,7 @@ export function createState(lang: Lang, room?: string | null): State {
     ballots: [],
     votePhase: 'idle',
     votePush: null,
+    catchVotePush: null,
     revealedSynced: false,
   };
 }
@@ -353,6 +357,9 @@ function preferServerActive(records: State['records']): State['records'] {
 
 function acknowledge(state: State, now: number): State {
   if (!state.alerts.length) return state;
+  if (state.liveRoomId) {
+    rememberAlertHandled(state.liveRoomId, state.alerts.map((a) => a.missionId), state.lastCompletedSeq);
+  }
   const hadUser = state.alerts.some((alert) => alert.source === 'user');
   const cleared: State = { ...state, alerts: [] };
   if (!hadUser) return cleared;
@@ -732,11 +739,20 @@ export function reducer(state: State, action: Action): State {
       if (!target) return state;
       const mission = state.records.find((record) => record.id === target.missionId);
       const onlineGroup = state.playMode === 'online' && state.gameMode !== 'couple';
-      if (!onlineGroup && mission?.voteResult === 'caught') return state;
+      if (onlineGroup) {
+        // Mission owner cannot vote on their own mission, and settled guesses cannot be revoted.
+        if (mission?.playerId === 'you' || target.caught !== null) return state;
+        const voteValue: 'caught' | 'clear' = action.caught ? 'caught' : 'clear';
+        const guesses = state.guesses.map((guess) =>
+          guess.id === action.id
+            ? { ...guess, votes: { ...(guess.votes ?? {}), you: voteValue } }
+            : guess,
+        );
+        return { ...state, guesses, catchVotePush: { voteId: action.id, caught: action.caught } };
+      }
+      if (mission?.voteResult === 'caught') return state;
       const guesses = state.guesses.map((guess) => (guess.id === action.id ? { ...guess, caught: action.caught } : guess));
-      // In online group voting, keep mission.voteResult unchanged locally so votingItems() stays
-      // aligned with server voting_index; caught scoring is derived from confirmed guesses / room_catch_votes.
-      if (!action.caught || onlineGroup) return { ...state, guesses };
+      if (!action.caught) return { ...state, guesses };
       const records = state.records.map((record) =>
         record.id === target.missionId ? { ...record, voteResult: 'caught' as const } : record,
       );
@@ -833,6 +849,8 @@ export function reducer(state: State, action: Action): State {
       return { ...state, scoreDirty: false };
     case 'vote-pushed':
       return { ...state, votePush: null };
+    case 'catch-vote-pushed':
+      return { ...state, catchVotePush: null };
     case 'play-mode':
       return { ...state, playMode: 'online', liveError: null };
     case 'live-error':
@@ -859,6 +877,24 @@ export function reducer(state: State, action: Action): State {
       else if (phase === 'summary' || action.status === 'summary') screen = 'summary';
       else if (action.status === 'playing') screen = 'game';
       const resumed = { ...state, conceptText: action.concept, spice: action.spice, salt: roomSalt(action.code) };
+      const ledger = readAlertLedger(action.roomId);
+      const incomingSeq = action.lastCompletedSeq ?? 0;
+      const recoveredAlerts: CompletionAlert[] = [];
+      const announcedIds = Array.from(new Set([...state.announcedMissionIds, ...ledger.handledIds]));
+      if (
+        screen === 'game' &&
+        incomingSeq > ledger.lastSeenSeq &&
+        action.lastCompletedMissionId &&
+        action.lastCompletedBy &&
+        action.lastCompletedBy !== action.selfId &&
+        !announcedIds.includes(action.lastCompletedMissionId)
+      ) {
+        recoveredAlerts.push({ source: 'remote', missionId: action.lastCompletedMissionId });
+        announcedIds.push(action.lastCompletedMissionId);
+        rememberAlertHandled(action.roomId, [action.lastCompletedMissionId], incomingSeq);
+      } else if (screen === 'game' && incomingSeq > ledger.lastSeenSeq) {
+        rememberAlertHandled(action.roomId, [], incomingSeq);
+      }
       return {
         ...state,
         screen,
@@ -876,7 +912,7 @@ export function reducer(state: State, action: Action): State {
         liveSelfId: action.selfId,
         liveUserId: action.userId,
         liveError: null,
-        alerts: screen === 'game' ? [] : [],
+        alerts: screen === 'game' ? recoveredAlerts : [],
         coupleChallenge: screen === 'game' ? (action.challenge ?? null) : null,
         coupleBanner: null,
         couplePush: null,
@@ -890,7 +926,8 @@ export function reducer(state: State, action: Action): State {
         livePublished: true,
         pendingMissionAction: null,
         serverPodium: null,
-        lastCompletedSeq: action.lastCompletedSeq ?? 0,
+        lastCompletedSeq: Math.max(incomingSeq, ledger.lastSeenSeq),
+        announcedMissionIds: announcedIds,
         pool: screen === 'game' ? playingPool(resumed, action.players, action.gameMode) : state.pool,
       };
     }
@@ -920,8 +957,9 @@ export function reducer(state: State, action: Action): State {
         .filter((record) => record.playerId !== 'you' && record.status === 'completed' && !priorCompleted.has(record.id))
         .map((record) => ({ source: 'remote' as const, missionId: record.id }));
       let alerts = remoteCompletionAlerts(state.players, players, false, state.screen, state.alerts);
-      const announcedSet = new Set(state.announcedMissionIds);
-      const nextAnnouncedMissionIds = [...state.announcedMissionIds];
+      const ledger = readAlertLedger(state.liveRoomId);
+      const announcedSet = new Set([...state.announcedMissionIds, ...ledger.handledIds]);
+      const nextAnnouncedMissionIds = Array.from(announcedSet);
       const noteAnnounced = (id: string) => {
         if (!announcedSet.has(id)) {
           announcedSet.add(id);
@@ -929,10 +967,12 @@ export function reducer(state: State, action: Action): State {
         }
       };
       const incomingSeq = action.lastCompletedSeq ?? state.lastCompletedSeq;
-      const nextCompletedSeq = Math.max(state.lastCompletedSeq, incomingSeq);
+      const baselineSeq = Math.max(state.lastCompletedSeq, ledger.lastSeenSeq);
+      const nextCompletedSeq = Math.max(baselineSeq, incomingSeq);
+      const newHandledIds: string[] = [];
       if (
         state.screen === 'game' &&
-        incomingSeq > state.lastCompletedSeq &&
+        incomingSeq > baselineSeq &&
         action.lastCompletedMissionId &&
         action.lastCompletedBy &&
         action.lastCompletedBy !== state.liveSelfId
@@ -943,6 +983,12 @@ export function reducer(state: State, action: Action): State {
           alerts = [...alerts, { source: 'remote' as const, missionId: action.lastCompletedMissionId }];
         }
         noteAnnounced(action.lastCompletedMissionId);
+        newHandledIds.push(action.lastCompletedMissionId);
+      } else if (state.screen === 'game' && incomingSeq > baselineSeq) {
+        rememberAlertHandled(state.liveRoomId, [], nextCompletedSeq);
+      }
+      if (newHandledIds.length) {
+        rememberAlertHandled(state.liveRoomId, newHandledIds, nextCompletedSeq);
       }
       if (freshCompletions.length && state.screen === 'game') {
         const kept = new Set(state.alerts.map((alert) => alert.missionId));
@@ -1045,6 +1091,11 @@ export function reducer(state: State, action: Action): State {
     case 'remote-done': {
       if (state.screen !== 'game' || !action.missionId) return state;
       if (action.playerId === state.liveSelfId || action.playerId === 'you') return state;
+      if (state.liveRoomId) {
+        const ledger = readAlertLedger(state.liveRoomId);
+        if (ledger.handledIds.includes(action.missionId)) return state;
+        rememberAlertHandled(state.liveRoomId, [action.missionId], state.lastCompletedSeq);
+      }
       const announcedPlayers = action.playerId && !state.announcedPlayers.includes(action.playerId)
         ? [...state.announcedPlayers, action.playerId]
         : state.announcedPlayers;
@@ -1223,7 +1274,8 @@ export function reducer(state: State, action: Action): State {
         if (!you) return state;
         const current = votingItems(state.records)[state.voteIndex];
         if (!current || isCaught(current, state.guesses)) return state;
-        if (current.status === 'impossible' && current.playerId === you.id) return state;
+        if (current.playerId === you.id) return state;
+        if (state.guesses.some((guess) => guess.missionId === current.id && guess.caught === null)) return state;
         const choice: 'approved' | 'rejected' = action.choice === 'approve' ? 'approved' : 'rejected';
         const ballots = [
           ...state.ballots.filter((ballot) => !(ballot.voterId === you.id && ballot.itemIndex === state.voteIndex)),
@@ -1242,12 +1294,15 @@ export function reducer(state: State, action: Action): State {
       if (state.playMode === 'online' && state.gameMode !== 'couple') {
         if (state.role !== 'host' || state.screen !== 'vote') return state;
         const current = votingItems(state.records)[state.voteIndex];
-        const voters = current?.status === 'impossible'
-          ? seatedIds(state.players).filter((id) => id !== current.playerId)
-          : seatedIds(state.players);
-        const ready = (current && isCaught(current, state.guesses)) || (current?.status === 'impossible' && voters.length === 0)
+        const voters = votersForItem(state.players, current);
+        const pendingCatch = Boolean(current && state.guesses.some((guess) => guess.missionId === current.id && guess.caught === null));
+        const ready = (current && isCaught(current, state.guesses))
           ? true
-          : everyoneVoted(voters, state.ballots, state.voteIndex);
+          : pendingCatch
+            ? false
+            : voters.length === 0
+              ? true
+              : everyoneVoted(voters, state.ballots, state.voteIndex);
         if (!ready) return state;
         return { ...state, votePush: { kind: 'advance' } };
       }

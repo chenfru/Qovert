@@ -47,7 +47,8 @@ import {
 import { buildMatch, dealEndless, namesMatch } from './logic';
 import { playerHistoryKey, readMissionHistory, readPlayerHistory } from './safe';
 import { GAME_SYNC_POLL_MS, HEARTBEAT_MS, leaveRoom, leaveRoomKeepalive, LOBBY_POLL_MS, markAwayKeepalive, refreshLiveToken, rememberLiveSession, ROOM_POLL_MS, shouldLeaveOnPageHide, storedRoomId, sweepRoom, touchPresence, TRACK_MIN_MS } from './presence';
-import { getSupabase } from './supabase';
+import { startNativeRoomMonitor, stopNativeRoomMonitor, updateNativeRoomMonitor } from './alerts';
+import { SUPABASE_PUBLISHABLE_KEY, SUPABASE_URL, getSupabase } from './supabase';
 import type { Action, State } from './state';
 
 function client(): LiveDb | null {
@@ -445,9 +446,15 @@ export function useOnlineRoom(state: State, dispatch: (action: Action) => void) 
       if (nextPodium) dispatch({ type: 'server-podium', podium: nextPodium });
       dispatchSnapshot(roomCache, revealedNow ? revealedSynced : false);
     };
+    let isBackgrounded = typeof document !== 'undefined' && document.visibilityState === 'hidden';
+    let resumeGraceUntil = 0;
+    let resumeInFlight = false;
+    let lastResumeTriggerAt = 0;
     const onPullError = () => {
+      const offline = typeof navigator !== 'undefined' && navigator.onLine === false;
+      if (isBackgrounded || offline || Date.now() < resumeGraceUntil) return;
       failures += 1;
-      if (failures >= 2) noteLoss('room');
+      if (failures >= 4) noteLoss('room');
     };
     let pulling = false;
     let pendingPull: PullScope | null = null;
@@ -474,15 +481,46 @@ export function useOnlineRoom(state: State, dispatch: (action: Action) => void) 
           }
         });
     };
+    const reconnectOnResume = () => {
+      if (stop || resumeInFlight) return;
+      resumeInFlight = true;
+      void (async () => {
+        const delays = [0, 700, 1500, 3000];
+        for (const delay of delays) {
+          if (stop || isBackgrounded) break;
+          if (delay > 0) await new Promise((r) => window.setTimeout(r, delay));
+          if (stop || isBackgrounded) break;
+          try {
+            await db.auth.getSession().catch(() => undefined);
+            void refreshLiveToken(roomId).catch(() => undefined);
+            void touchPresence(db, roomId, false).catch(() => undefined);
+            await pull('all');
+            failures = 0;
+            autoRejoin.current = 0;
+            break;
+          } catch {
+            // Transient wake-up error: retry silently during the resume grace window.
+          }
+        }
+        resumeInFlight = false;
+      })();
+    };
     const onForeground = () => {
       if (stop) return;
       if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
-      const scope: PullScope = screenRef.current === 'game' || screenRef.current === 'lobby' ? 'play' : 'all';
-      triggerPull(scope);
+      isBackgrounded = false;
+      resumeGraceUntil = Date.now() + 8_000;
+      failures = 0;
+      autoRejoin.current = 0;
+      const now = Date.now();
+      if (now - lastResumeTriggerAt < 250) return;
+      lastResumeTriggerAt = now;
+      reconnectOnResume();
     };
     pullNowRef.current = triggerPull;
     triggerPull('all');
     const timer = window.setInterval(() => {
+      if (isBackgrounded) return;
       const playing = screenRef.current === 'game' || screenRef.current === 'lobby';
       triggerPull(playing ? 'play' : 'all');
     }, ROOM_POLL_MS);
@@ -519,7 +557,11 @@ export function useOnlineRoom(state: State, dispatch: (action: Action) => void) 
       },
     );
     const onVisibility = () => {
-      if (document.visibilityState === 'visible') onForeground();
+      if (document.visibilityState === 'hidden') {
+        isBackgrounded = true;
+      } else if (document.visibilityState === 'visible') {
+        onForeground();
+      }
     };
     document.addEventListener('visibilitychange', onVisibility);
     window.addEventListener('focus', onForeground);
@@ -530,7 +572,11 @@ export function useOnlineRoom(state: State, dispatch: (action: Action) => void) 
       void import('@capacitor/app').then(({ App }) => {
         if (stop) return;
         void App.addListener('appStateChange', ({ isActive }) => {
-          if (isActive) onForeground();
+          if (isActive) {
+            onForeground();
+          } else {
+            isBackgrounded = true;
+          }
         }).then((handle) => {
           removeAppSync = () => {
             void handle.remove();
@@ -808,24 +854,7 @@ export function useOnlineRoom(state: State, dispatch: (action: Action) => void) 
     for (const guess of state.guesses) {
       const mark = guess.caught === true ? 'confirmed' : guess.caught === false ? 'rejected' : 'voting';
       if (isUuid(guess.id)) {
-        if (sentVotes.current.get(guess.id) === mark) continue;
         sentVotes.current.set(guess.id, mark);
-        if (mark !== 'voting') {
-          const isCaughtMark = mark === 'confirmed';
-          void judgeGroupGuess(db, guess.id, isCaughtMark)
-            .then(async (res) => {
-              if (res === 'missing') await updateVoteStatus(db, guess.id, mark);
-              void presenceChannelRef.current?.send({
-                type: 'broadcast',
-                event: 'room-phase',
-                payload: { phase: isCaughtMark ? 'vote-caught' : 'vote-clear' },
-              });
-              pullNowRef.current?.('all');
-            })
-            .catch(() => {
-              sentVotes.current.delete(guess.id);
-            });
-        }
         continue;
       }
       if (sentVotes.current.has(guess.id)) continue;
@@ -944,7 +973,7 @@ export function useOnlineRoom(state: State, dispatch: (action: Action) => void) 
               break;
             } catch (err) {
               const msg = err instanceof Error ? err.message : String(err);
-              if (msg.includes('mission_caught')) break;
+              if (msg.includes('mission_caught') || msg.includes('owner_cannot_vote') || msg.includes('catch_vote_pending')) break;
               if (attempt === 2) throw err;
               await new Promise((r) => window.setTimeout(r, 200 * (attempt + 1)));
             }
@@ -965,6 +994,84 @@ export function useOnlineRoom(state: State, dispatch: (action: Action) => void) 
       dispatch({ type: 'vote-pushed' });
     })();
   }, [state.playMode, state.liveRoomId, state.votePush, state.gameMode, dispatch]);
+
+  useEffect(() => {
+    if (state.playMode !== 'online' || state.gameMode === 'couple' || !state.liveRoomId || !state.catchVotePush) return;
+    const db = client();
+    if (!db) return;
+    const push = state.catchVotePush;
+    void (async () => {
+      try {
+        for (let attempt = 0; attempt < 3; attempt += 1) {
+          try {
+            const res = await judgeGroupGuess(db, push.voteId, push.caught);
+            if (res === 'missing') {
+              await updateVoteStatus(db, push.voteId, push.caught ? 'confirmed' : 'rejected');
+            } else if (res.resolved) {
+              void presenceChannelRef.current?.send({
+                type: 'broadcast',
+                event: 'room-phase',
+                payload: { phase: res.caught ? 'vote-caught' : 'vote-clear' },
+              });
+            }
+            break;
+          } catch (err) {
+            const msg = err instanceof Error ? err.message : String(err);
+            if (msg.includes('owner_cannot_vote')) break;
+            if (attempt === 2) throw err;
+            await new Promise((r) => window.setTimeout(r, 200 * (attempt + 1)));
+          }
+        }
+        pullNowRef.current?.('all');
+      } catch {
+        /* The next tap or poll retries the same catch vote. */
+      }
+      dispatch({ type: 'catch-vote-pushed' });
+    })();
+  }, [state.playMode, state.gameMode, state.liveRoomId, state.catchVotePush, dispatch]);
+
+  useEffect(() => {
+    if (!Capacitor.isNativePlatform()) return;
+    if (state.playMode !== 'online' || state.screen !== 'game' || !state.liveRoomId || !state.liveSelfId) {
+      stopNativeRoomMonitor();
+      return;
+    }
+    const supa = getSupabase();
+    if (!supa) return;
+    const roomId = state.liveRoomId;
+    const selfId = state.liveSelfId;
+    const lastSeq = state.lastCompletedSeq;
+    const lang = state.lang;
+    let cancelled = false;
+    void supa.auth.getSession().then(({ data }) => {
+      if (cancelled) return;
+      const token = data.session?.access_token;
+      if (!token) return;
+      startNativeRoomMonitor({
+        supabaseUrl: SUPABASE_URL,
+        anonKey: SUPABASE_PUBLISHABLE_KEY,
+        accessToken: token,
+        roomId,
+        selfId,
+        lastSeq,
+        lang,
+      });
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [state.playMode, state.screen, state.liveRoomId, state.liveSelfId, state.lang]);
+
+  useEffect(() => {
+    if (!Capacitor.isNativePlatform()) return;
+    if (state.playMode !== 'online' || state.screen !== 'game' || !state.liveRoomId) return;
+    const supa = getSupabase();
+    if (!supa) return;
+    void supa.auth.getSession().then(({ data }) => {
+      const token = data.session?.access_token ?? '';
+      updateNativeRoomMonitor(token, state.lastCompletedSeq, state.lang);
+    });
+  }, [state.playMode, state.screen, state.liveRoomId, state.lastCompletedSeq, state.lang]);
 
   const leaving = useRef(false);
   useEffect(() => {
@@ -1124,26 +1231,40 @@ export function useOnlineRoom(state: State, dispatch: (action: Action) => void) 
     rejoining.current = true;
     let cancel = false;
     void (async () => {
-      try {
-        const room = await readRoom(db, roomId);
-        if (cancel) return;
-        if (!room) {
-          dispatch({ type: 'live-lost', kind: 'room' });
-          return;
+      const delays = [0, 600, 1500, 2500];
+      let restored = false;
+      let missingRoom = false;
+      for (const delay of delays) {
+        if (cancel) break;
+        if (delay > 0) await new Promise((r) => window.setTimeout(r, delay));
+        if (cancel) break;
+        try {
+          await db.auth.getSession().catch(() => undefined);
+          const room = await readRoom(db, roomId);
+          if (cancel) break;
+          if (!room) {
+            missingRoom = true;
+            break;
+          }
+          const signedIn = userId || await ensureAnonymousUser(db);
+          const players = await listPlayers(db, roomId);
+          let mine = players.find((row) => row.id === selfId || row.session_id === signedIn);
+          if (!mine) mine = await enterRoom(db, roomId, name, tier, signedIn, { avatar });
+          if (cancel || !mine) break;
+          await touchPresence(db, roomId, false);
+          if (mine.id !== selfId) dispatch({ type: 'live-bound', roomId, selfId: mine.id, userId: signedIn });
+          dispatch({ type: 'live-restored' });
+          pullNowRef.current?.('all');
+          restored = true;
+          break;
+        } catch {
+          // Retry transient network errors during app switch / reconnect.
         }
-        const signedIn = userId || await ensureAnonymousUser(db);
-        const players = await listPlayers(db, roomId);
-        let mine = players.find((row) => row.id === selfId || row.session_id === signedIn);
-        if (!mine) mine = await enterRoom(db, roomId, name, tier, signedIn, { avatar });
-        if (cancel || !mine) return;
-        await touchPresence(db, roomId, false);
-        if (mine.id !== selfId) dispatch({ type: 'live-bound', roomId, selfId: mine.id, userId: signedIn });
-        dispatch({ type: 'live-restored' });
-      } catch {
-        if (!cancel) dispatch({ type: 'live-lost', kind: 'seat' });
-      } finally {
-        rejoining.current = false;
       }
+      if (!cancel && !restored) {
+        dispatch({ type: 'live-lost', kind: missingRoom ? 'room' : 'seat' });
+      }
+      rejoining.current = false;
     })();
     return () => {
       cancel = true;
@@ -1214,6 +1335,8 @@ export function useOnlineRoom(state: State, dispatch: (action: Action) => void) 
           votingPhase: room.voting_phase ?? 'idle',
           ballots: ballotsFromRows(ballotRows, mine.id),
           adFree: Boolean(room.vip_ad_free),
+          lastCompletedMissionId: room.last_completed_mission_id ?? null,
+          lastCompletedBy: room.last_completed_by ?? null,
           lastCompletedSeq: room.last_completed_seq ?? 0,
           revealedSynced: isRoomRevealed(room),
         });
