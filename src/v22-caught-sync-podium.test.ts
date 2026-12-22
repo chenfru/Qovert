@@ -54,9 +54,9 @@ describe('v22 QA fixes (1.0.20 / build 22)', () => {
     if (typeof window !== 'undefined') delete window.__QOVERT_AD_TEST_BRIDGE__;
   });
 
-  it('exposes version 1.0.20 build 22', () => {
-    expect(APP_VERSION).toBe('1.0.20');
-    expect(APP_BUILD).toBe(22);
+  it('exposes version >= 1.0.20 build >= 22', () => {
+    expect(APP_VERSION).toMatch(/^1\.0\.(2[0-9]|[3-9][0-9])$/);
+    expect(APP_BUILD).toBeGreaterThanOrEqual(22);
   });
 
   it('Issue 1 (room 656551): marking "עלו עליו" on last item keeps card visible, blocks "אשר" & "דחה", and preserves exact one-time scoring (Chen -2, בדיקה -2)', () => {
@@ -93,7 +93,12 @@ describe('v22 QA fixes (1.0.20 / build 22)', () => {
     };
 
     // Mark "עלו עליו" on item 1/1
-    const afterCaught = reducer(state, { type: 'judge-guess', id: guessId, caught: true });
+    const afterVote = reducer(state, { type: 'judge-guess', id: guessId, caught: true });
+    // In v23, single vote queues catchVotePush; simulate server confirmation once all N-1 eligible voters voted:
+    const afterCaught: State = {
+      ...afterVote,
+      guesses: afterVote.guesses.map((g) => (g.id === guessId ? { ...g, caught: true } : g)),
+    };
     const items = votingItems(afterCaught.records);
     expect(items).toHaveLength(1);
     expect(items[0]?.id).toBe(mId);

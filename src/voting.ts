@@ -26,10 +26,10 @@ export function votingItems(records: MissionRecord[]): MissionRecord[] {
     );
 }
 
-/** Everyone seated votes, except the player who reported an impossible mission. */
+/** Everyone seated votes EXCEPT the mission owner (N - 1 eligible voters). */
 export function votersForItem(players: Player[], item: MissionRecord | undefined): string[] {
   const seated = seatedIds(players);
-  if (!item || item.status !== 'impossible') return seated;
+  if (!item) return seated;
   return seated.filter((id) => id !== item.playerId);
 }
 
@@ -65,7 +65,8 @@ export function applySettledVotes(records: MissionRecord[], ballots: Ballot[], d
       results.set(item.id, dissent ? 'rejected' : 'voided');
       return;
     }
-    const result = decisionFor(ballots, index);
+    const eligibleBallots = ballots.filter((ballot) => ballot.voterId !== item.playerId);
+    const result = decisionFor(eligibleBallots, index);
     if (result) results.set(item.id, result);
   });
   if (!results.size) return records;

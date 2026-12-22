@@ -198,6 +198,11 @@ export interface Copy {
   readyBody: string;
   readyConfirm: string;
   voteWaiting: string;
+  ownMissionWaiting: (voted: number, total: number) => string;
+  ownCatchWaiting: (voted: number, total: number) => string;
+  catchVoteProgress: (voted: number, total: number) => string;
+  catchVotePendingHint: string;
+  voteProgressCount: (voted: number, total: number) => string;
   voteSyncing: string;
   voteAdvance: string;
   cancel: string;
@@ -511,7 +516,12 @@ export const copy: Record<Lang, Copy> = {
     readyTitle: 'לסמן שסיימת?',
     readyBody: 'החדר נשאר פתוח. כשהמארח סוגר את הסיבוב, כולם עוברים יחד להצבעה.',
     readyConfirm: 'סיימתי',
-    voteWaiting: 'ממתינים שכולם יצביעו על אותו פריט.',
+    voteWaiting: 'ממתינים שכל המשתתפים הזכאים יצביעו על אותו פריט.',
+  ownMissionWaiting: (voted, total) => `זו המשימה שלך — ממתינים להצבעות שאר המשתתפים (${voted}/${total}).`,
+  ownCatchWaiting: (voted, total) => `זו המשימה שלך — שאר המשתתפים מצביעים על הניחוש (${voted}/${total}).`,
+  catchVoteProgress: (voted, total) => `הצבעת תפיסה: ${voted}/${total} הצביעו`,
+  catchVotePendingHint: 'יש להשלים את הצבעת התפיסה לפני הצבעת אישור/סירוב.',
+  voteProgressCount: (voted, total) => `${voted}/${total} הצביעו`,
     voteSyncing: 'טוען את רשימת המשימות המלאה...',
     voteAdvance: 'הבא',
     cancel: 'ביטול',
@@ -823,7 +833,12 @@ export const copy: Record<Lang, Copy> = {
     readyTitle: 'Mark yourself as done?',
     readyBody: 'The room stays open. When the host ends the round, everyone moves to voting together.',
     readyConfirm: "I'm done",
-    voteWaiting: 'Waiting until everyone has voted on this same item.',
+    voteWaiting: 'Waiting until all eligible players have voted on this item.',
+  ownMissionWaiting: (voted, total) => `This is your mission — waiting for the other players' votes (${voted}/${total}).`,
+  ownCatchWaiting: (voted, total) => `This is your mission — the other players are voting on this catch (${voted}/${total}).`,
+  catchVoteProgress: (voted, total) => `Catch vote: ${voted}/${total} voted`,
+  catchVotePendingHint: 'Finish the catch vote before voting to approve or reject.',
+  voteProgressCount: (voted, total) => `${voted}/${total} voted`,
     voteSyncing: 'Loading the full mission list...',
     voteAdvance: 'Next',
     cancel: 'Cancel',

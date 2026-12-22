@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState, type MouseEvent } from 'react';
 import { createPortal } from 'react-dom';
 import QRCode from 'qrcode';
 import { adService, hasAdSupport, isNativeApp, openPrivacyOptions, showBanner, warmAds } from './admob';
-import { announceMission, prepareMissionAlerts, watchAlertTitle } from './alerts';
+import { announceMission, consumeNativeNotifiedIds, prepareMissionAlerts, watchAlertTitle } from './alerts';
 import { storedRoomId } from './presence';
 import { QrScanner } from './scanner';
 import { AVATARS } from './avatars';
@@ -159,7 +159,9 @@ export function Screens(props: ViewProps) {
       seededRoom,
     });
     if (!fresh.length) return;
-    void announceMission(state.lang, 'complete');
+    const nativeNotified = new Set(consumeNativeNotifiedIds());
+    const alreadyNotified = fresh.every((id) => nativeNotified.has(id));
+    void announceMission(state.lang, 'complete', { skipSystemNotification: alreadyNotified, skipBuzz: alreadyNotified });
   }, [state.alerts, state.lang, state.screen, state.records, state.liveRoomId, state.roomCode]);
 
   useEffect(() => {
@@ -1296,8 +1298,14 @@ function Vote({ t, state, dispatch }: { t: Copy; state: State; dispatch: (action
   const caught = isCaught(current, state.guesses);
   const showVote = !caught && !pendingGuess && !youOwnClaim;
   const mine = voter ? state.ballots.find((ballot) => ballot.voterId === voter.id && ballot.itemIndex === state.voteIndex) : undefined;
+  const youOwnMission = Boolean(voter && current.playerId === voter.id);
   const voters = votersForItem(state.players, current);
-  const allVoted = impossible && voters.length === 0 ? true : everyoneVoted(voters, state.ballots, state.voteIndex);
+  const votedCount = new Set(
+    state.ballots
+      .filter((ballot) => ballot.itemIndex === state.voteIndex && ballot.voterId !== current.playerId)
+      .map((ballot) => ballot.voterId),
+  ).size;
+  const allVoted = voters.length === 0 ? true : everyoneVoted(voters, state.ballots, state.voteIndex);
   const approveLabel = impossible ? t.impossibleYes : t.approve;
   const rejectLabel = impossible ? t.impossibleNo : t.reject;
   const claimVotes = [
@@ -1329,7 +1337,7 @@ function Vote({ t, state, dispatch }: { t: Copy; state: State; dispatch: (action
         <AccusationList t={t} state={state} missionId={current.id} />
         {caught && shown >= sims.length && <p className="verdict rejected" data-testid="caught-settled">{t.statusCaught}</p>}
       </article>
-      <GuessReview t={t} state={state} mission={current} owner={owner} dispatch={dispatch} />
+      <GuessReview t={t} state={state} mission={current} owner={owner} youOwnMission={youOwnMission} eligibleCount={voters.length} dispatch={dispatch} />
       {caught && !liveVote && (
         <div className="tally" data-testid="catch-tally">
           <ul>
@@ -1411,15 +1419,24 @@ function Vote({ t, state, dispatch }: { t: Copy; state: State; dispatch: (action
       )}
       {liveVote && (
         <div className="stack" data-testid="live-vote">
-          <p className="caption" data-testid="vote-waiting">{caught ? t.statusCaught : youOwnClaim ? t.impossibleWaiting : t.voteWaiting}</p>
-          {!youOwnClaim && (
+          <p className="caption" data-testid={youOwnMission && !caught ? 'owner-vote-wait' : 'vote-waiting'}>
+            {caught
+              ? t.statusCaught
+              : pendingGuess
+                ? t.catchVotePendingHint
+                : youOwnMission
+                  ? (impossible ? t.impossibleWaiting : t.ownMissionWaiting(votedCount, voters.length))
+                  : `${t.voteWaiting} (${t.voteProgressCount(votedCount, voters.length)})`}
+          </p>
+          {!youOwnMission && (
           <div className="pair">
             <button
               type="button"
               className="btn btn-mint"
               data-testid="approve-btn"
               data-caught-blocked={caught ? 'true' : undefined}
-              disabled={Boolean(mine) || caught}
+              data-pending-catch={pendingGuess ? 'true' : undefined}
+              disabled={Boolean(mine) || caught || pendingGuess}
               onClick={() => dispatch({ type: 'choose', choice: 'approve' })}
             >
               {approveLabel}
@@ -1429,7 +1446,8 @@ function Vote({ t, state, dispatch }: { t: Copy; state: State; dispatch: (action
               className="btn btn-reject"
               data-testid="reject-btn"
               data-caught-blocked={caught ? 'true' : undefined}
-              disabled={Boolean(mine) || caught}
+              data-pending-catch={pendingGuess ? 'true' : undefined}
+              disabled={Boolean(mine) || caught || pendingGuess}
               onClick={() => dispatch({ type: 'choose', choice: 'reject' })}
             >
               {rejectLabel}
@@ -1437,7 +1455,7 @@ function Vote({ t, state, dispatch }: { t: Copy; state: State; dispatch: (action
           </div>
           )}
           {state.role === 'host' && (
-            <button type="button" className="btn btn-primary" data-testid="vote-next" disabled={!allVoted && !caught} onClick={() => dispatch({ type: 'next-vote' })}>
+            <button type="button" className="btn btn-primary" data-testid="vote-next" disabled={(!allVoted || pendingGuess) && !caught} onClick={() => dispatch({ type: 'next-vote' })}>
               {last ? t.seePodium : t.voteAdvance}
             </button>
           )}
@@ -1827,16 +1845,21 @@ function GuessReview({
   state,
   mission,
   owner,
+  youOwnMission,
+  eligibleCount,
   dispatch,
 }: {
   t: Copy;
   state: State;
   mission: State['records'][number];
   owner: State['players'][number] | undefined;
+  youOwnMission: boolean;
+  eligibleCount: number;
   dispatch: (action: Action) => void;
 }) {
   const rows = state.guesses.filter((guess) => guess.missionId === mission.id);
   if (!rows.length) return null;
+  const liveGroup = state.playMode === 'online' && state.gameMode !== 'couple';
   return (
     <section className="guess-review" data-testid="guess-review">
       <h3>{t.guessesTitle}</h3>
@@ -1844,31 +1867,50 @@ function GuessReview({
         const guesser = state.players.find((player) => player.id === guess.guesserId);
         const match = namesMatch(guess.who, owner);
         const guesserName = guesser ? displayName(guesser, state.lang) : '';
+        const votesMap = guess.votes ?? {};
+        const castCount = Object.keys(votesMap).filter((voterId) => voterId !== mission.playerId).length;
+        const myVote = votesMap['you'];
+        const isOpen = guess.caught === null;
+        const pickedCaught = liveGroup ? (myVote === 'caught' || guess.caught === true) : guess.caught === true;
+        const pickedClear = liveGroup ? (myVote === 'clear' || guess.caught === false) : guess.caught === false;
         return (
           <article key={guess.id} className={`guess-card${match ? ' match' : ''}`} data-testid={`guess-${guess.id}`} data-match={match ? 'true' : 'false'}>
             <p className="guess-of" data-testid="guess-accuser">{t.accuserLine(guesserName)}</p>
             <p className="guess-words" data-testid="guess-suspect">{t.accusationLine(guess.who, guess.what)}</p>
             {match && <p className="match-note">{t.guessMatch}</p>}
-            <div className="pair">
-              <button
-                type="button"
-                className={`btn btn-reject${guess.caught === true ? ' picked' : ''}`}
-                data-testid={`caught-${guess.id}`}
-                aria-pressed={guess.caught === true}
-                onClick={() => dispatch({ type: 'judge-guess', id: guess.id, caught: true })}
-              >
-                {t.caught}
-              </button>
-              <button
-                type="button"
-                className={`btn btn-ghost${guess.caught === false ? ' picked' : ''}`}
-                data-testid={`clear-${guess.id}`}
-                aria-pressed={guess.caught === false}
-                onClick={() => dispatch({ type: 'judge-guess', id: guess.id, caught: false })}
-              >
-                {t.notCaught}
-              </button>
-            </div>
+            {liveGroup && isOpen && (
+              <p className="caption" data-testid={`catch-progress-${guess.id}`}>
+                {t.catchVoteProgress(castCount, eligibleCount)}
+              </p>
+            )}
+            {liveGroup && youOwnMission ? (
+              <p className="caption" data-testid="owner-catch-wait">
+                {t.ownCatchWaiting(castCount, eligibleCount)}
+              </p>
+            ) : (
+              <div className="pair">
+                <button
+                  type="button"
+                  className={`btn btn-reject${pickedCaught ? ' picked' : ''}`}
+                  data-testid={`caught-${guess.id}`}
+                  aria-pressed={pickedCaught}
+                  disabled={liveGroup && (Boolean(myVote) || !isOpen)}
+                  onClick={() => dispatch({ type: 'judge-guess', id: guess.id, caught: true })}
+                >
+                  {t.caught}
+                </button>
+                <button
+                  type="button"
+                  className={`btn btn-ghost${pickedClear ? ' picked' : ''}`}
+                  data-testid={`clear-${guess.id}`}
+                  aria-pressed={pickedClear}
+                  disabled={liveGroup && (Boolean(myVote) || !isOpen)}
+                  onClick={() => dispatch({ type: 'judge-guess', id: guess.id, caught: false })}
+                >
+                  {t.notCaught}
+                </button>
+              </div>
+            )}
           </article>
         );
       })}
