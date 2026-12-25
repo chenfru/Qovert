@@ -21,7 +21,7 @@
   <body>
     <main>
       <h1>Qovert — מדיניות פרטיות</h1>
-      <p class="meta">עודכן: 18.12.2026 (18 בדצמבר 2026). מסמך זה חל על אפליקציית ואתר Qovert.</p>
+      <p class="meta">עודכן: 25.12.2026 (25 בדצמבר 2026). מסמך זה חל על אפליקציית ואתר Qovert.</p>
 
       <section>
         <h2>מי אחראי על המידע</h2>
@@ -39,8 +39,9 @@
         <p><strong>מזהה סשן אנונימי.</strong> Supabase יוצר מזהה אקראי, בלי שם ובלי כתובת אימייל, כדי לזהות את הטלפון בתוך החדר. כתובת ה־IP של המכשיר מתקבלת כחלק מהחיבור.</p>
         <p><strong>מיקרופון.</strong> Qovert אינה מבקשת גישה למיקרופון ואינה מקליטה קול.</p>
         <p><strong>מצלמה.</strong> המצלמה משמשת אך ורק לסריקת קוד QR של חדר כדי להצטרף למשחק, וההרשאה מתבקשת רק כשמפעילים את הסורק. העיבוד נעשה בזמן אמת על המכשיר בלבד: לא נשמרים ולא נשלחים תצלומים או וידאו לשרתים שלנו או לצד שלישי. מתן הרשאת המצלמה הוא רשות לפי סעיף 11 לחוק הגנת הפרטיות, ואפשר לבטל אותה בכל עת בהגדרות המכשיר. בלי ההרשאה אפשר עדיין להצטרף לכל חדר על ידי הקלדת קוד החדר.</p>
-        <p><strong>התראות.</strong> התראות (<code>POST_NOTIFICATIONS</code> / התראות דפדפן) משמשות להתראות מקומיות במכשיר בלבד בזמן משחק ללא שליחת Push token לשרת; מתן ההרשאה הוא רשות בלבד (סעיף 11), ואפשר לשחק כרגיל גם בלעדיה או לבטל אותה בכל עת בהגדרות המכשיר/הדפדפן. ההרשאה מתבקשת רק בכניסה לחדר, לא בפתיחת האפליקציה.</p>
-        <p><strong>על המכשיר.</strong> שפה והסכמה לתנאים נשמרות על המכשיר בלבד ואינן נשלחות לשרת.</p>
+        <p><strong>התראות באפליקציית Android.</strong> כדי להודיע ששחקן אחר ביצע משימה גם כשהאפליקציה ברקע או כשהמסך נעול, האפליקציה משתמשת בשירות Firebase Cloud Messaging של Google. לשם כך Google יוצרת מזהה התראות (Push token) למכשיר, והוא נשמר אצלנו יחד עם המקום שלכם בחדר ועם שפת הממשק, ומשמש רק למשלוח ההתראות של אותו משחק. ההתראה עצמה אינה כוללת שם של שחקן או טקסט של משימה. Google מקבלת גם פרטים טכניים כמו מזהה התקנה, גרסת האפליקציה ודגם המכשיר. ניתוח נתוני שימוש של Firebase (Analytics) כבוי.</p>
+        <p><strong>הרשאת התראות.</strong> ההרשאה (<code>POST_NOTIFICATIONS</code> / התראות דפדפן) היא רשות בלבד (סעיף 11) ומתבקשת רק בכניסה לחדר. אפשר לשחק כרגיל גם בלעדיה ולבטל אותה בכל עת בהגדרות. ביטול ההרשאה מפסיק את הצגת ההתראות, אבל מזהה ההתראות עדיין עשוי להישמר עד מחיקת החדר. אם מאשרים התראות בדפדפן, הדפדפן יוצר כתובת התראות אצל היצרן שלו (Google, Apple, Mozilla או Microsoft). הכתובת נשמרת אצלנו עם המקום שלכם בחדר ועם שפת הממשק, משמשת רק להתראות של אותו משחק קבוצתי, ונמחקת כמו מזהה ההתראות של Android.</p>
+        <p><strong>על המכשיר.</strong> הסכמה לתנאים, היסטוריית משימות שהוצגו ופרטי החדר האחרון נשמרים על המכשיר, כדי שאפשר יהיה לחזור למשחק ולא לקבל שוב אותן משימות.</p>
         <p><strong>פרסומות.</strong> Google AdMob מציג באנר, מודעת ביניים ומודעת תגמול. Google עשויה לאסוף מזהה פרסום, כתובת IP, נתוני שימוש ונתוני אבחון כדי להציג ולמדוד מודעות, למנוע הונאה, ובהסכמה גם להתאים מודעות אישית. ב־EEA, בבריטניה ובשווייץ מוצג חלון הסכמה, ובאפליקציה יש „הגדרות פרטיות” לעדכון הבחירה. בהגדרות Android אפשר לאפס או למחוק את מזהה הפרסום (AAID). מדיניות Google: <a href="https://policies.google.com/privacy">https://policies.google.com/privacy</a>. אתרים שותפים: <a href="https://policies.google.com/technologies/partner-sites">https://policies.google.com/technologies/partner-sites</a>.</p>
       </section>
 
@@ -51,12 +52,12 @@
 
       <section>
         <h2>עם מי משתפים</h2>
-        <p>המידע אינו נמכר. מעבדים: Supabase Inc. (פרנקפורט, גרמניה, האיחוד האירופי) ו־Google (AdMob). מידע יימסר לרשות אם הדין מחייב זאת.</p>
+        <p>המידע אינו נמכר. מעבדים: Supabase Inc. (פרנקפורט, גרמניה, האיחוד האירופי) ו־Google (AdMob לפרסומות, Firebase Cloud Messaging להתראות). התראות בדפדפן עוברות דרך שירות ההתראות של יצרן הדפדפן, ותוכנן מוצפן. Google עשויה לעבד מידע גם מחוץ לישראל ולאיחוד האירופי. מידע יימסר לרשות אם הדין מחייב זאת.</p>
       </section>
 
       <section>
         <h2>כמה זמן המידע נשמר</h2>
-        <p>חדר וכל נתוני החדר — שחקנים, משימות, ניחושים והצבעות — נמחקים אוטומטית בתוך 25 שעות מהפעילות האחרונה בחדר. מזהי סשן אנונימיים נמחקים אחרי 30 ימי אי־פעילות. Google שומרת מידע לפי המדיניות שלה.</p>
+        <p>חדר וכל נתוני החדר — שחקנים, משימות, ניחושים, הצבעות ומזהה ההתראות — נמחקים אוטומטית בתוך 25 שעות מהפעילות האחרונה בחדר. מזהה ההתראות נמחק אצלנו גם כשיוצאים מהחדר. ניחושים ששחקן שלח לפני שיצא, עם שם התצוגה שלו, נשארים להצבעה עד מחיקת החדר. מזהי סשן אנונימיים נמחקים אחרי 30 ימי אי־פעילות. Google שומרת מידע לפי המדיניות שלה.</p>
       </section>
 
       <section>
@@ -76,7 +77,7 @@
 
       <section class="en" lang="en">
         <h1>Qovert — Privacy Policy</h1>
-        <p class="meta">Updated December 18, 2026 (18.12.2026). This policy covers the Qovert app and website.</p>
+        <p class="meta">Updated December 25, 2026 (25.12.2026). This policy covers the Qovert app and website.</p>
 
         <h2>Who is responsible</h2>
         <p>The controller is Chen Fruchter (חן פרוכטר), an independent developer in Israel. Privacy contact: <a href="mailto:chenfru@gmail.com">chenfru@gmail.com</a>.</p>
@@ -89,18 +90,19 @@
         <p><strong>Anonymous session ID.</strong> Supabase creates a random identifier, with no name and no email, so the phone can be recognised in a room. The device IP address is received as part of the connection.</p>
         <p><strong>Microphone.</strong> Qovert does not record audio.</p>
         <p><strong>Camera.</strong> The camera’s only purpose is scanning a room QR code to join a game, and permission is requested only when you open the scanner. Processing is real-time and stays on your device: no photos or video are captured, stored, or sent to our servers or any third party. Granting camera permission is optional under section 11 of the Israeli Protection of Privacy Law and can be revoked anytime in the device settings. Without it, you can still join any room by entering the room code manually.</p>
-        <p><strong>Notifications.</strong> Notifications (<code>POST_NOTIFICATIONS</code> / browser notifications) are local on-device alerts during a game only. No push token is sent to any server. Permission is optional under section 11, the game is fully playable without it, and it can be revoked anytime in the device or browser settings. It is requested when you enter or join a room, not when the app first opens.</p>
-        <p><strong>On the device.</strong> Language and acceptance of the terms stay on the device and are not sent to a server.</p>
+        <p><strong>Notifications in the Android app.</strong> To tell you that another player completed a mission while the app is in the background or the screen is locked, the app uses Google’s Firebase Cloud Messaging. Google creates a push token for the device. We store it with your seat in the room and the interface language, and use it only to send that game’s alerts. The alert itself contains no player name and no mission text. Google also receives technical details such as an installation ID, app version, and device model. Firebase Analytics is turned off.</p>
+        <p><strong>Notification permission.</strong> The permission (<code>POST_NOTIFICATIONS</code> / browser notifications) is optional under section 11 and is requested only when you enter or join a room. The game is fully playable without it, and it can be revoked anytime in settings. Revoking it stops alerts from being shown, but the push token may still be kept until the room is deleted. If you allow alerts in a browser, the browser creates a push address with its maker (Google, Apple, Mozilla, or Microsoft). We store it with your seat in the room and the interface language, use it only for that group game’s alerts, and delete it the same way as the Android push token.</p>
+        <p><strong>On the device.</strong> Acceptance of the terms, a history of missions already shown, and details of the last room stay on the device, so you can return to a game and avoid repeated missions.</p>
         <p><strong>Ads.</strong> Google AdMob shows a banner, an interstitial, and a rewarded ad. Google may collect an advertising ID, IP address, and usage and diagnostic data to serve and measure ads, prevent fraud, and, with consent, personalise ads. Players in the EEA, the UK, and Switzerland see a consent dialog, and the app includes Privacy settings so the choice can be changed. Android settings can reset or delete the advertising ID (AAID). Google’s policy: <a href="https://policies.google.com/privacy">https://policies.google.com/privacy</a>. Partner sites: <a href="https://policies.google.com/technologies/partner-sites">https://policies.google.com/technologies/partner-sites</a>.</p>
 
         <h2>You do not have to provide data</h2>
         <p>Under section 11 of the Israeli Protection of Privacy Law, there is no legal obligation to provide this data. A display name is required to enter a room. You can stay on the home screen without providing one. You may refuse personalised ads and play with non-personalised ads. Camera permission is optional, and a room can still be joined by typing its code.</p>
 
         <h2>Who we share it with</h2>
-        <p>We do not sell data. Processors: Supabase Inc. (Frankfurt, Germany, EU) and Google (AdMob). We disclose information when the law requires it.</p>
+        <p>We do not sell data. Processors: Supabase Inc. (Frankfurt, Germany, EU) and Google (AdMob for ads, Firebase Cloud Messaging for alerts). Browser alerts pass through the browser maker’s push service, with encrypted content. Google may process data outside Israel and the EU. We disclose information when the law requires it.</p>
 
         <h2>How long it is kept</h2>
-        <p>A room and all of its data — players, missions, guesses, and votes — are deleted automatically within 25 hours after the last activity in that room. Anonymous session IDs are deleted after 30 days of inactivity. Google retains data under its own policies.</p>
+        <p>A room and all of its data — players, missions, guesses, votes, and the push token — are deleted automatically within 25 hours after the last activity in that room. We also delete the push token when you leave the room. Guesses you sent before leaving, with your display name, stay for the vote until the room is deleted. Anonymous session IDs are deleted after 30 days of inactivity. Google retains data under its own policies.</p>
 
         <h2>Security</h2>
         <p>Data is encrypted in transit with HTTPS. Room data is limited to the players in that room.</p>
